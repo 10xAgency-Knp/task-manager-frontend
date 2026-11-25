@@ -30,8 +30,10 @@ import {
   PRIORITY_BADGE_CLASSES,
   STATUSES,
   getTeamUsers,
+  getReportingUserIds,
   isTaskAssignedToUser,
   isCurrentUserAdmin,
+  isCurrentUserSuperAdmin,
   hasPermission
 } from "../utils/helpers.js";
 import { navigateToView, navigateToDetail } from "../routes/navigation.js";
@@ -74,8 +76,19 @@ export function Dashboard() {
   const todayDateString = getTodayISO();
   const sevenDaysAgoDateString = formatDateToISO(new Date(Date.now() - 7 * 864e5));
 
+  const isCompanyWideAdmin = isCurrentUserAdmin() || isCurrentUserSuperAdmin();
   const isTeamScopeSelected = hasTeamView() && appStore.taskFilters.scope === "team";
-  const scopedTasks = isTeamScopeSelected ? appStore.database.tasks || [] : myAssignedTasks;
+  const reportingUserIds = getReportingUserIds(currentUser?.id);
+  const teamMemberIds = [currentUser?.id, ...reportingUserIds];
+
+  const allTeamTasks = isCompanyWideAdmin
+    ? (appStore.database.tasks || [])
+    : (appStore.database.tasks || []).filter(task =>
+        (task.assigneeIds || []).some(id => teamMemberIds.includes(id)) ||
+        teamMemberIds.includes(task.createdById)
+      );
+
+  const scopedTasks = isTeamScopeSelected ? allTeamTasks : myAssignedTasks;
 
   const openTasks = scopedTasks.filter(isTaskOpen);
   const overdueTasks = scopedTasks.filter(isTaskOverdue);
@@ -109,7 +122,7 @@ export function Dashboard() {
 
   const targetTasksView = isTeamScopeSelected ? "alltasks" : "mytasks";
   const scopeAudienceLabel = isTeamScopeSelected
-    ? currentUser.seesAllTasks
+    ? isCompanyWideAdmin
       ? "everyone"
       : "you and your team"
     : "you";
@@ -147,8 +160,8 @@ export function Dashboard() {
                 }.`
               : "You are all caught up. Nice work."}
             {hasTeamView()
-              ? ` Your team has ${pluralize(
-                  (appStore.database.tasks || []).filter(isTaskOpen).length,
+              ? ` ${isCompanyWideAdmin ? "The company" : "Your team"} has ${pluralize(
+                  allTeamTasks.filter(isTaskOpen).length,
                   "open task"
                 )}.`
               : ""}

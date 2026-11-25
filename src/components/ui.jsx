@@ -27,7 +27,9 @@ import {
   getAvailableStatusChoices,
   PRIORITY_BADGE_CLASSES,
   TASK_STATUS_BADGE_CLASSES,
-  hasTeamView
+  hasTeamView,
+  isCurrentUserAdmin,
+  isCurrentUserSuperAdmin
 } from "../utils/helpers.js";
 
 /**
@@ -353,9 +355,10 @@ export function ScopeSegmentedControl({ onChange }) {
   if (!hasTeamView()) return null;
 
   const currentScope = appStore.taskFilters.scope;
+  const isCompanyWideAdmin = isCurrentUserAdmin() || isCurrentUserSuperAdmin();
   const scopeOptions = [
     ["mine", "Mine"],
-    ["team", appStore.currentUser?.seesAllTasks ? "Everyone" : "My team"]
+    ["team", isCompanyWideAdmin ? "Everyone" : "My team"]
   ];
 
   return (

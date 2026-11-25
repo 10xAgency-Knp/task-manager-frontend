@@ -424,8 +424,14 @@ export function getActiveUsers() {
  */
 export function getTeamUsers() {
   const currentUserId = appStore.currentUser?.id;
+  if (!currentUserId) return [];
+  if (isCurrentUserAdmin() || isCurrentUserSuperAdmin()) {
+    return (appStore.database.users || []).filter(u => !u.archived);
+  }
+  const reportingIds = getReportingUserIds(currentUserId);
+  const teamMemberIds = [currentUserId, ...reportingIds];
   return (appStore.database.users || []).filter(
-    user => !user.archived && (user.inTeam || user.id === currentUserId)
+    user => !user.archived && (teamMemberIds.includes(user.id) || user.id === currentUserId)
   );
 }
 
@@ -528,9 +534,18 @@ export function getUserRoleRank(user) {
  */
 export function getTasksByCurrentScope() {
   if (appStore.taskFilters.scope === "team" && hasTeamView()) {
-    return appStore.database.tasks;
+    if (isCurrentUserAdmin() || isCurrentUserSuperAdmin()) {
+      return appStore.database.tasks || [];
+    }
+    const currentUserId = appStore.currentUser?.id;
+    const reportingIds = getReportingUserIds(currentUserId);
+    const teamMemberIds = [currentUserId, ...reportingIds];
+    return (appStore.database.tasks || []).filter(task =>
+      (task.assigneeIds || []).some(id => teamMemberIds.includes(id)) ||
+      teamMemberIds.includes(task.createdById)
+    );
   }
-  return appStore.database.tasks.filter(isTaskRelatedToCurrentUser);
+  return (appStore.database.tasks || []).filter(isTaskRelatedToCurrentUser);
 }
 
 /**
@@ -694,10 +709,24 @@ export const hasPermission = (permissionKey) => {
   return false;
 };
 
+export const isUserManager = (user = appStore.currentUser) => {
+  return String(user?.role || "").toLowerCase() === "manager";
+};
+
+export const hasReportingTeam = (user = appStore.currentUser) => {
+  if (!user) return false;
+  const reporting = getReportingUserIds(user.id);
+  return reporting.length > 0;
+};
+
 export const hasTeamView = () => {
   const user = appStore.currentUser;
   if (!user) return false;
-  return isCurrentUserAdmin() || Boolean(user.seesAllTasks) || Boolean(user.hasTeam);
+  if (isCurrentUserAdmin() || isCurrentUserSuperAdmin()) return true;
+  if (isUserManager(user)) {
+    return hasReportingTeam(user);
+  }
+  return false;
 };
 
 export const can = {
