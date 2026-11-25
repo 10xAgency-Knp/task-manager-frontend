@@ -44,10 +44,10 @@ export const DEAL_STAGE_BADGE_CLASSES = {
 };
 
 export const PRIORITY_BADGE_CLASSES = {
-  Low: "b-cyan",
-  Medium: "b-green",
-  High: "b-amber",
-  Urgent: "b-red"
+  Low: "prio-badge prio-badge-low",
+  Medium: "prio-badge prio-badge-medium",
+  High: "prio-badge prio-badge-high",
+  Urgent: "prio-badge prio-badge-urgent"
 };
 
 export const PRIORITY_SORT_WEIGHTS = {
@@ -1251,3 +1251,35 @@ export const UPLOAD_TYPES = ALLOWED_UPLOAD_MIME_TYPES;
 export const UPLOAD_BLOCKED_PARTS = BLOCKED_FILE_EXTENSIONS;
 export const checkUploadFile = validateUploadFile;
 export const readAsDataURL = readFileAsDataUrl;
+
+/**
+ * Formats a duration in seconds to a human-readable string (minutes and seconds).
+ * e.g., 300 -> "5 minutes", 299 -> "4 minutes 59 seconds", 60 -> "1 minute", 45 -> "45 seconds", 1 -> "1 second".
+ * @param {number} totalSeconds
+ * @returns {string}
+ */
+export function formatLockoutDuration(totalSeconds) {
+  const s = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
+  const m = Math.floor(s / 60);
+  const remSec = s % 60;
+  if (m === 0) {
+    return `${remSec} second${remSec === 1 ? "" : "s"}`;
+  }
+  if (remSec === 0) {
+    return `${m} minute${m === 1 ? "" : "s"}`;
+  }
+  return `${m} minute${m === 1 ? "" : "s"} ${remSec} second${remSec === 1 ? "" : "s"}`;
+}
+
+/**
+ * Formats seconds into digital countdown MM:SS (e.g., 300 -> "05:00", 299 -> "04:59", 45 -> "00:45").
+ * @param {number} totalSeconds
+ * @returns {string}
+ */
+export function formatMMSS(totalSeconds) {
+  const s = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
+  const m = Math.floor(s / 60);
+  const remSec = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(remSec).padStart(2, "0")}`;
+}
+

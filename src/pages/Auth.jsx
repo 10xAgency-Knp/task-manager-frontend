@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { appStore, setStoreState, showToast, showErrorToast } from "../store/appStore.js";
 import { API, CONFIG, sessionSet, sessionClear } from "../services/api.js";
 import { Icon } from "../components/Icon.jsx";
-import { validatePasswordStrength } from "../utils/helpers.js";
+import { validatePasswordStrength, formatLockoutDuration, formatMMSS } from "../utils/helpers.js";
 import { startPoll, stopPoll, applyLoad } from "../services/sync.js";
 import { PUSH } from "../services/push.js";
 import { confirmBox, closeModal } from "../components/Modal.jsx";
@@ -203,12 +203,43 @@ function AlertBox({ msg, good }) {
 }
 
 /**
- * Full-width action button with loading spinner state.
+ * Full-width action button with loading spinner state and clean disabled lockout styling.
  */
-function FullWidthButton({ id, iconName, label, isBusy, busyLabel, onClick }) {
+function FullWidthButton({
+  id,
+  iconName,
+  label,
+  isBusy,
+  busyLabel,
+  disabled,
+  isLocked,
+  lockoutSeconds = 0,
+  totalLockoutSeconds = 300,
+  onClick
+}) {
+  const isDisabled = disabled !== undefined ? disabled : isBusy;
+  const percentElapsed = isLocked && lockoutSeconds > 0
+    ? Math.max(0, Math.min(100, ((totalLockoutSeconds - lockoutSeconds) / totalLockoutSeconds) * 100))
+    : 0;
+
   return (
-    <button className="btn btn-primary btn-block" id={id} disabled={isBusy} onClick={onClick}>
-      <Icon name={isBusy ? "refresh" : iconName} /> {isBusy ? busyLabel : label}
+    <button
+      className={`btn btn-block ${isLocked ? "btn-locked" : "btn-primary"}`}
+      id={id}
+      type="button"
+      disabled={isDisabled}
+      aria-disabled={isDisabled}
+      onClick={isDisabled ? undefined : onClick}
+    >
+      {isLocked && (
+        <div
+          className="btn-locked-progress"
+          style={{ width: `${percentElapsed}%` }}
+        />
+      )}
+      <span className={isLocked ? "btn-locked-content" : undefined}>
+        <Icon name={isBusy ? "refresh" : iconName} /> {isBusy ? busyLabel : label}
+      </span>
     </button>
   );
 }
@@ -218,12 +249,78 @@ function FullWidthButton({ id, iconName, label, isBusy, busyLabel, onClick }) {
 // ============================================================================
 
 export function Login() {
-  const [email, setEmail] = useState(appStore.lastEmail || "");
+  const [email, setEmail] = useState(() => {
+    return appStore.lastEmail || localStorage.getItem("login_lockout_email") || "";
+  });
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
+  const [totalLockoutSeconds, setTotalLockoutSeconds] = useState(300);
 
   const passwordInputRef = useRef(null);
   const emailInputRef = useRef(null);
+
+  // Synchronize lockout countdown from localStorage so it persists across refreshes
+  const checkLockout = (activeEmail = email) => {
+    try {
+      const normalizedEmail = (activeEmail || "").trim().toLowerCase();
+      // Look for a lockout specifically stored for this email
+      let storedUntil = normalizedEmail ? localStorage.getItem(`login_lockout_${normalizedEmail}`) : null;
+      let targetEmail = normalizedEmail;
+
+      // Fallback to last locked email if no email is entered yet
+      if (!storedUntil && !normalizedEmail) {
+        targetEmail = localStorage.getItem("last_locked_email") || localStorage.getItem("login_lockout_email") || "";
+        if (targetEmail) {
+          storedUntil = localStorage.getItem(`login_lockout_${targetEmail}`) || localStorage.getItem("login_lockout_until");
+        }
+      }
+
+      if (storedUntil) {
+        const targetTime = Number(storedUntil);
+        const remaining = Math.ceil((targetTime - Date.now()) / 1000);
+        if (remaining > 0) {
+          setLockoutSeconds(remaining);
+          const storedTotal = Number(localStorage.getItem(`login_lockout_total_${targetEmail}`)) || 300;
+          setTotalLockoutSeconds(storedTotal);
+          setStoreState({
+            authMsg: "Too many failed login attempts. Please wait for the lockout period to end.",
+            authGood: false,
+          });
+          return remaining;
+        } else {
+          if (targetEmail) {
+            localStorage.removeItem(`login_lockout_${targetEmail}`);
+            localStorage.removeItem(`login_lockout_total_${targetEmail}`);
+          }
+          localStorage.removeItem("login_lockout_until");
+          localStorage.removeItem("login_lockout_email");
+          localStorage.removeItem("last_locked_email");
+          setLockoutSeconds(0);
+          if (appStore.authMsg && appStore.authMsg.includes("Too many failed login attempts")) {
+            setStoreState({
+              authMsg: "Lockout expired. You may now attempt to sign in again.",
+              authGood: true,
+            });
+          }
+        }
+      } else {
+        setLockoutSeconds(0);
+        if (appStore.authMsg && appStore.authMsg.includes("Too many failed login attempts")) {
+          setStoreState({ authMsg: "", authGood: false });
+        }
+      }
+    } catch (e) {
+      // ignore localStorage access error
+    }
+    return 0;
+  };
+
+  useEffect(() => {
+    checkLockout();
+    const interval = setInterval(() => checkLockout(), 1000);
+    return () => clearInterval(interval);
+  }, [email]);
 
   useEffect(() => {
     if (emailInputRef.current) {
@@ -232,6 +329,10 @@ export function Login() {
   }, []);
 
   const handleLoginSubmit = async () => {
+    if (lockoutSeconds > 0 || isSubmitting) {
+      return;
+    }
+
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
       return showToast("Please enter both email and password.", "err");
@@ -241,6 +342,20 @@ export function Login() {
     try {
       const response = await API.login(trimmedEmail, password);
       sessionSet();
+
+      // Clear any lockout state only for this authenticated email
+      try {
+        const normalized = trimmedEmail.toLowerCase();
+        localStorage.removeItem(`login_lockout_${normalized}`);
+        localStorage.removeItem(`login_lockout_total_${normalized}`);
+        if (localStorage.getItem("last_locked_email") === normalized) {
+          localStorage.removeItem("last_locked_email");
+        }
+        if (localStorage.getItem("login_lockout_email") === normalized) {
+          localStorage.removeItem("login_lockout_email");
+          localStorage.removeItem("login_lockout_until");
+        }
+      } catch (e) {}
 
       Object.assign(appStore, {
         currentUser: response.user,
@@ -258,6 +373,27 @@ export function Login() {
       await enterApp();
     } catch (err) {
       setIsSubmitting(false);
+
+      if (err.status === 429 || (err.message && err.message.toLowerCase().includes("too many"))) {
+        const retryAfter = err.retryAfter || 300;
+        const targetMs = err.blockedUntil || Date.now() + retryAfter * 1000;
+        const normalized = trimmedEmail.toLowerCase();
+        try {
+          localStorage.setItem(`login_lockout_${normalized}`, String(targetMs));
+          localStorage.setItem(`login_lockout_total_${normalized}`, String(retryAfter));
+          localStorage.setItem("last_locked_email", normalized);
+          localStorage.setItem("login_lockout_until", String(targetMs));
+          localStorage.setItem("login_lockout_email", normalized);
+        } catch (e) {}
+        setLockoutSeconds(retryAfter);
+        setTotalLockoutSeconds(retryAfter);
+        setStoreState({
+          authMsg: "Too many failed login attempts. Please wait for the lockout period to end.",
+          authGood: false,
+        });
+        return;
+      }
+
       if (err.silent) return;
 
       appStore.lastEmail = trimmedEmail;
@@ -284,7 +420,11 @@ export function Login() {
           placeholder="you@the10xagency.in"
           autoComplete="username"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          disabled={isSubmitting}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            checkLockout(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && passwordInputRef.current) {
               passwordInputRef.current.focus();
@@ -303,6 +443,7 @@ export function Login() {
           placeholder="Your password"
           autoComplete="current-password"
           value={password}
+          disabled={lockoutSeconds > 0}
           onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") handleLoginSubmit();
@@ -325,9 +466,13 @@ export function Login() {
       <FullWidthButton
         id="liBtn"
         iconName="lock"
-        label="Sign in"
+        label={lockoutSeconds > 0 ? `Try again in ${formatMMSS(lockoutSeconds)}` : "Sign in"}
+        disabled={isSubmitting || lockoutSeconds > 0}
+        isLocked={lockoutSeconds > 0}
+        lockoutSeconds={lockoutSeconds}
+        totalLockoutSeconds={totalLockoutSeconds}
         isBusy={isSubmitting}
-        busyLabel="Signing in..."
+        busyLabel={lockoutSeconds > 0 ? `Try again in ${formatMMSS(lockoutSeconds)}` : "Signing in..."}
         onClick={handleLoginSubmit}
       />
     </AuthShell>

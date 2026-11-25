@@ -103,7 +103,7 @@ svg{stroke-linecap:round;stroke-linejoin:round;fill:none;stroke:currentColor}
   font-weight:600;border:1px solid transparent;transition:.14s;white-space:nowrap}
 .btn svg{width:15px;height:15px}
 .btn-primary{background:var(--navy);color:#fff;box-shadow:0 8px 18px -10px rgba(11,61,145,.95)}
-.btn-primary:hover{background:var(--navyDark)}
+.btn-primary:not(:disabled):not(.btn-locked):hover{background:var(--navyDark)}
 .btn-green{background:var(--green);color:#fff}
 .btn-green:hover{background:#4a8a2b}
 .btn-ghost{background:#fff;border-color:var(--border);color:var(--text2)}
@@ -111,7 +111,54 @@ svg{stroke-linecap:round;stroke-linejoin:round;fill:none;stroke:currentColor}
 .btn-danger{background:var(--redSoft);color:var(--red);border-color:#f6d5d5}
 .btn-danger:hover{background:#fbdcdc}
 .btn-sm{padding:6px 11px;font-size:12.2px;border-radius:9px}
-.btn:disabled{opacity:.6;cursor:default}
+.btn:disabled{opacity:.55;cursor:not-allowed !important;box-shadow:none !important;pointer-events:none}
+.btn:disabled:hover{transform:none !important}
+.btn-locked,
+.btn.btn-locked,
+.btn.btn-locked:disabled {
+  position: relative !important;
+  overflow: hidden !important;
+  background: rgba(11, 61, 145, 0.45) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(11, 61, 145, 0.25) !important;
+  box-shadow: 0 4px 12px -8px rgba(11, 61, 145, 0.7) !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+}
+.btn.btn-locked:hover,
+.btn-locked:hover {
+  background: rgba(11, 61, 145, 0.45) !important;
+  transform: none !important;
+}
+.btn.btn-locked svg,
+.btn-locked svg {
+  color: #ffffff !important;
+  width: 15px !important;
+  height: 15px !important;
+  flex: 0 0 15px !important;
+  position: relative;
+  z-index: 2;
+}
+.btn-locked-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: var(--navy, #0b3d91);
+  opacity: 0.85;
+  transition: width 1s linear;
+  pointer-events: none;
+}
+.btn-locked-content {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+}
 .link{color:var(--navy);font-weight:600;cursor:pointer}
 .link:hover{text-decoration:underline}
 
@@ -341,6 +388,134 @@ textarea.i{resize:vertical;min-height:74px;line-height:1.55}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:7px 13px;border-radius:9px;border:1px solid var(--border);background:#fff;font-size:12.4px;font-weight:600;color:var(--text2)}
 .seg button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+
+/* ---------------- PRIORITY SELECTOR (TASK FORM #prioSeg) ---------------- */
+#prioSeg button {
+  padding: 7px 14px;
+  border-radius: 9px;
+  font-size: 12.4px;
+  font-weight: 600;
+  transition: all 0.18s ease;
+  border-width: 1.5px !important;
+  border-style: solid !important;
+  cursor: pointer;
+}
+#prioSeg button:hover:not(.on):not(:disabled) {
+  transform: translateY(-1px);
+}
+
+/* Low Priority: Cyan (#2e75b6) */
+#prioSeg button[data-prio="Low"] {
+  border-color: #2e75b6 !important;
+  color: #1f5b8f !important;
+  background: transparent !important;
+}
+#prioSeg button[data-prio="Low"]:hover:not(.on):not(:disabled) {
+  background: #e8f1fa !important;
+}
+#prioSeg button[data-prio="Low"].on {
+  background: #2e75b6 !important;
+  border-color: #2e75b6 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px -2px rgba(46, 117, 182, 0.45) !important;
+}
+
+/* Medium Priority: 10X Brand Green (#5aa236) */
+#prioSeg button[data-prio="Medium"] {
+  border-color: #5aa236 !important;
+  color: #3d7a24 !important;
+  background: transparent !important;
+}
+#prioSeg button[data-prio="Medium"]:hover:not(.on):not(:disabled) {
+  background: #eef7e8 !important;
+}
+#prioSeg button[data-prio="Medium"].on {
+  background: #5aa236 !important;
+  border-color: #5aa236 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px -2px rgba(90, 162, 54, 0.45) !important;
+}
+
+/* High Priority: Warm Amber (#e0a13a) */
+#prioSeg button[data-prio="High"] {
+  border-color: #e0a13a !important;
+  color: #96660f !important;
+  background: transparent !important;
+}
+#prioSeg button[data-prio="High"]:hover:not(.on):not(:disabled) {
+  background: #fdf3e2 !important;
+}
+#prioSeg button[data-prio="High"].on {
+  background: #e0a13a !important;
+  border-color: #e0a13a !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px -2px rgba(224, 161, 58, 0.45) !important;
+}
+
+/* Urgent Priority: Vibrant Crimson (#d94b4b) */
+#prioSeg button[data-prio="Urgent"] {
+  border-color: #d94b4b !important;
+  color: #b93636 !important;
+  background: transparent !important;
+}
+#prioSeg button[data-prio="Urgent"]:hover:not(.on):not(:disabled) {
+  background: #fdeaea !important;
+}
+#prioSeg button[data-prio="Urgent"].on {
+  background: #d94b4b !important;
+  border-color: #d94b4b !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px -2px rgba(217, 75, 75, 0.45) !important;
+}
+
+/* Priority Filter Dropdown State (#fPrio) */
+select.sel-prio-low { border-color: #2e75b6 !important; color: #1f5b8f !important; font-weight: 600; }
+select.sel-prio-medium { border-color: #5aa236 !important; color: #3d7a24 !important; font-weight: 600; }
+select.sel-prio-high { border-color: #e0a13a !important; color: #96660f !important; font-weight: 600; }
+select.sel-prio-urgent { border-color: #d94b4b !important; color: #b93636 !important; font-weight: 600; }
+
+/* ---------------- PRIORITY BADGES (TABLES, KANBAN, DETAIL, FOCUS LIST) ---------------- */
+.prio-badge {
+  border-width: 1px !important;
+  border-style: solid !important;
+  font-weight: 650 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 9px;
+  border-radius: 20px;
+  font-size: 11.3px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.prio-badge.dot::before {
+  content: "";
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.9;
+}
+.prio-badge-low {
+  background: var(--cyanSoft, #e8f1fa) !important;
+  color: #1f5b8f !important;
+  border-color: rgba(46, 117, 182, 0.45) !important;
+}
+.prio-badge-medium {
+  background: var(--greenSoft, #eef7e8) !important;
+  color: #3d7a24 !important;
+  border-color: rgba(90, 162, 54, 0.45) !important;
+}
+.prio-badge-high {
+  background: var(--amberSoft, #fdf3e2) !important;
+  color: #96660f !important;
+  border-color: rgba(224, 161, 58, 0.45) !important;
+}
+.prio-badge-urgent {
+  background: var(--redSoft, #fdeaea) !important;
+  color: #b93636 !important;
+  border-color: rgba(217, 75, 75, 0.45) !important;
+}
 .chipbox{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--border);border-radius:10px;padding:7px;min-height:42px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--navySoft);color:var(--navy);border-radius:8px;
   padding:3px 8px;font-size:12px;font-weight:600}

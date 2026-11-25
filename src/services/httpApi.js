@@ -8,7 +8,7 @@
 
 import axios from "axios";
 import { appStore, setStoreState, showErrorToast, showToast } from "../store/appStore.js";
-import { canViewModule } from "../utils/helpers.js";
+import { canViewModule, formatLockoutDuration } from "../utils/helpers.js";
 import {
   transformUserFromApi,
   transformTaskFromApi,
@@ -136,6 +136,34 @@ httpClient.interceptors.response.use(
 
     // 2. Forbidden access
     if (status === 403) {
+      const isInactive =
+        errorData?.code === "ACCOUNT_INACTIVE" ||
+        (typeof errorData?.message === "string" &&
+          (errorData.message.toLowerCase().includes("account is inactive") ||
+           errorData.message.toLowerCase().includes("account has been deactivated")));
+
+      if (isInactive) {
+        clearAuthToken();
+        const inactiveMessage = "Your account has been deactivated. Please contact an administrator.";
+        setStoreState({
+          currentScreen: "login",
+          screen: "login",
+          currentUser: null,
+          authMessage: inactiveMessage,
+          authMsg: inactiveMessage,
+          isAuthSuccess: false,
+          authGood: false,
+          activeModal: null,
+          modalStack: [],
+        });
+        showToast(inactiveMessage, "err");
+        const inactiveError = new Error(inactiveMessage);
+        inactiveError.status = 403;
+        inactiveError.code = "ACCOUNT_INACTIVE";
+        inactiveError.silent = true;
+        return Promise.reject(inactiveError);
+      }
+
       const forbiddenMessage = errorData?.message || "You do not have permission to perform this action.";
       showToast(forbiddenMessage, "err");
       const forbiddenError = new Error(forbiddenMessage);
@@ -154,11 +182,36 @@ httpClient.interceptors.response.use(
 
     // 4. Rate limiting / throttle
     if (status === 429) {
-      const retryAfter = errorData?.retry_after || 60;
-      const throttleMessage = `Too many attempts. Please try again in ${retryAfter} seconds.`;
+      const retryAfter = Number(errorData?.retry_after) || 300;
+      const blockedUntilMs = errorData?.blocked_until
+        ? new Date(errorData.blocked_until).getTime()
+        : Date.now() + retryAfter * 1000;
+
+      try {
+        localStorage.setItem("login_lockout_until", String(blockedUntilMs));
+        if (error?.config?.data) {
+          try {
+            const reqData = JSON.parse(error.config.data);
+            const userEmail = (reqData.usr_email || reqData.email || "").trim().toLowerCase();
+            if (userEmail) {
+              localStorage.setItem(`login_lockout_${userEmail}`, String(blockedUntilMs));
+              localStorage.setItem("last_locked_email", userEmail);
+              localStorage.setItem("login_lockout_email", userEmail);
+            }
+          } catch (e) {}
+        }
+      } catch (e) {
+        // ignore localStorage errors
+      }
+
+      const formattedDuration = formatLockoutDuration(retryAfter);
+      const throttleMessage = `Too many failed login attempts. Please try again in ${formattedDuration}.`;
       showToast(throttleMessage, "err");
+
       const throttleError = new Error(throttleMessage);
       throttleError.status = 429;
+      throttleError.retryAfter = retryAfter;
+      throttleError.blockedUntil = blockedUntilMs;
       return Promise.reject(throttleError);
     }
 

@@ -580,11 +580,24 @@ function UserForm({ userToEdit, u, isEditingSelf, self, isAdminSection, adminSec
           />
         </FormField>
 
-        <FormField label="Status">
+        <FormField
+          label="Status"
+          helperHint={
+            resolvedSelf
+              ? "You cannot change your own status."
+              : Boolean(resolvedUser && (resolvedUser.superAdmin || resolvedUser.isSuperAdmin))
+              ? "Super Admin accounts cannot be deactivated."
+              : undefined
+          }
+        >
           <select
             className="i"
             id="uS"
-            disabled={resolvedSelf || Boolean(resolvedUser && !can.updateUser())}
+            disabled={
+              resolvedSelf ||
+              Boolean(resolvedUser && (resolvedUser.superAdmin || resolvedUser.isSuperAdmin)) ||
+              Boolean(resolvedUser && !can.updateUser())
+            }
             value={formData.status}
             onChange={event => updateFormField("status", event.target.value)}
           >

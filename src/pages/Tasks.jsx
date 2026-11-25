@@ -226,14 +226,14 @@ export function TaskList({ scope }) {
           ) : null}
 
           <select
-            className="i sel"
+            className={`i sel ${taskFilters.priorityFilter ? `sel-prio-${taskFilters.priorityFilter.toLowerCase()}` : ""}`}
             id="fPrio"
             value={taskFilters.priorityFilter}
             onChange={event => updateTaskFilters({ priorityFilter: event.target.value })}
           >
             <option value="">Any priority</option>
             {PRIORITIES.map(priority => (
-              <option key={priority}>{priority}</option>
+              <option key={priority} value={priority}>{priority}</option>
             ))}
           </select>
 
