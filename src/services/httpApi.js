@@ -8,6 +8,7 @@
 
 import axios from "axios";
 import { appStore, setStoreState, showErrorToast, showToast } from "../store/appStore.js";
+import { stopPoll } from "./sync.js";
 import { canViewModule, formatLockoutDuration } from "../utils/helpers.js";
 import {
   transformUserFromApi,
@@ -120,11 +121,16 @@ httpClient.interceptors.response.use(
     // 1. Session expired or unauthenticated
     if (status === 401) {
       clearAuthToken();
+      stopPoll();
+      const isQuiet = Boolean(error.config?.quietAuth || !appStore.currentUser);
       setStoreState({
         currentScreen: "login",
+        screen: "login",
         currentUser: null,
-        authMessage: "Your session has expired. Please sign in again.",
+        authMessage: isQuiet ? "" : "Your session has expired. Please sign in again.",
+        authMsg: isQuiet ? "" : "Your session has expired. Please sign in again.",
         isAuthSuccess: false,
+        authGood: false,
         activeModal: null,
         modalStack: [],
       });
@@ -140,11 +146,13 @@ httpClient.interceptors.response.use(
         errorData?.code === "ACCOUNT_INACTIVE" ||
         (typeof errorData?.message === "string" &&
           (errorData.message.toLowerCase().includes("account is inactive") ||
-           errorData.message.toLowerCase().includes("account has been deactivated")));
+           errorData.message.toLowerCase().includes("account has been deactivated") ||
+           errorData.message.toLowerCase().includes("deactivated")));
 
       if (isInactive) {
         clearAuthToken();
-        const inactiveMessage = "Your account has been deactivated. Please contact an administrator.";
+        stopPoll();
+        const inactiveMessage = errorData?.message || "Your account has been deactivated. Please contact an administrator.";
         setStoreState({
           currentScreen: "login",
           screen: "login",
@@ -160,7 +168,6 @@ httpClient.interceptors.response.use(
         const inactiveError = new Error(inactiveMessage);
         inactiveError.status = 403;
         inactiveError.code = "ACCOUNT_INACTIVE";
-        inactiveError.silent = true;
         return Promise.reject(inactiveError);
       }
 
@@ -284,8 +291,8 @@ export async function changePassword(currentPassword, newPassword, confirmPasswo
 /**
  * Fetches the currently authenticated user profile from /api/user.
  */
-export async function fetchCurrentUserProfile() {
-  return await httpClient.get("/user");
+export async function fetchCurrentUserProfile(config = {}) {
+  return await httpClient.get("/user", config);
 }
 
 /**

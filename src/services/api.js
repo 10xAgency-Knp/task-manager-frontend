@@ -397,7 +397,7 @@ export const API = {
       return { authed: false };
     }
     try {
-      const data = await fetchCurrentUserProfile();
+      const data = await fetchCurrentUserProfile({ quietAuth: true });
       const user = transformUserFromApi(data.user || data, data.permissions);
       if (user && user.id) {
         localStorage.setItem("10x_crm_session", String(user.id));

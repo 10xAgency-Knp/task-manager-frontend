@@ -394,6 +394,19 @@ export function Login() {
         return;
       }
 
+      if (
+        err.status === 403 &&
+        (err.code === "ACCOUNT_INACTIVE" ||
+          (err.message && (err.message.toLowerCase().includes("deactivated") || err.message.toLowerCase().includes("inactive"))))
+      ) {
+        appStore.lastEmail = trimmedEmail;
+        setStoreState({
+          authMsg: err.message || "Your account has been deactivated. Please contact an administrator.",
+          authGood: false,
+        });
+        return;
+      }
+
       if (err.silent) return;
 
       appStore.lastEmail = trimmedEmail;

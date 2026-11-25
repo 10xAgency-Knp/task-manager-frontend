@@ -11,7 +11,8 @@ const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),
 export function login({ email, password }) {
   const address = String(email || "").trim().toLowerCase();
   const user = getDb().users.find(u => u.email.toLowerCase() === address && !u.deletedAt);
-  if (!user || user.password !== String(password || "") || user.status === "Inactive") fail(GENERIC_LOGIN_ERROR);
+  if (user && user.status === "Inactive") fail("Your account has been deactivated. Please contact an administrator.");
+  if (!user || user.password !== String(password || "")) fail(GENERIC_LOGIN_ERROR);
   user.isOnline = true; user.lastSeenAt = nowStamp();
   setSession(user.id);
   logActivity(user, "signed in");
