@@ -21,6 +21,8 @@ import {
   getTodayISO,
   PRIORITIES,
   getAvailableStatusChoices,
+  getTaskStatusClass,
+  getTaskStatusOptionClass,
   canChangeTaskStatus,
   getTaskCategories,
   CATEGORY_CUSTOM_OPT,
@@ -618,15 +620,21 @@ function TaskForm({ taskToEdit, preset = {} }) {
 
         <FormField label="Status" errorMessage={formErrors.status}>
           <select
-            className="i"
+            className={`i ${getTaskStatusClass(formData.status)}`}
             id="kS"
             disabled={isStatusDisabled}
+            style={{ fontWeight: 650, borderRadius: "8px" }}
             value={formData.status}
             onChange={event => updateFormField("status", event.target.value)}
           >
             {getAvailableStatusChoices(taskToEdit ? defaultValues.status : "").map(
               statusChoice => (
-                <option key={statusChoice}>{statusChoice}</option>
+                <option
+                  key={statusChoice}
+                  className={getTaskStatusOptionClass(statusChoice)}
+                >
+                  {statusChoice}
+                </option>
               )
             )}
           </select>

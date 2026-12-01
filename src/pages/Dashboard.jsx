@@ -298,7 +298,9 @@ export function Dashboard() {
                         }}
                       />
                       <div style={{ minWidth: 0 }}>
-                        <div className="t">{task.title}</div>
+                        <div className={"t" + (task.status === "Completed" ? " task-completed-title" : "")}>
+                          {task.title}
+                        </div>
                         <div className="s">
                           {task.id} &middot;{" "}
                           {(task.assigneeIds || []).map(getUserNameById).join(", ") || "Unassigned"}

@@ -18,12 +18,12 @@ export const PROJECT_STATUSES = ["Planning", "In Progress", "At Risk", "Complete
 export const DEAL_STAGES = ["Discovery", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
 
 export const TASK_STATUS_BADGE_CLASSES = {
-  "To Do": "b-grey",
-  "In Progress": "b-navy",
-  "On Hold": "b-amber",
-  "Review": "b-violet",
-  "Completed": "b-green",
-  "Cancelled": "b-red"
+  "To Do": "b-status-todo",
+  "In Progress": "b-status-inprogress",
+  "On Hold": "b-status-onhold",
+  "Review": "b-status-review",
+  "Completed": "b-status-completed",
+  "Cancelled": "b-status-cancelled"
 };
 
 export const PROJECT_STATUS_BADGE_CLASSES = {
@@ -58,13 +58,23 @@ export const PRIORITY_SORT_WEIGHTS = {
 };
 
 export const STATUS_HEX_COLORS = {
-  "To Do": "#8894ac",
-  "In Progress": "#0b3d91",
-  "On Hold": "#e0a13a",
-  "Review": "#7a5af8",
-  "Completed": "#5aa236",
-  "Cancelled": "#d94b4b"
+  "To Do": "#94a3b8",
+  "In Progress": "#0284c7",
+  "On Hold": "#ef4444",
+  "Review": "#eab308",
+  "Completed": "#15803d",
+  "Cancelled": "#991b1b"
 };
+
+export function getTaskStatusClass(status) {
+  const normalized = (status || "").toLowerCase().replace(/\s+/g, "");
+  return `status-${normalized}`;
+}
+
+export function getTaskStatusOptionClass(status) {
+  const normalized = (status || "").toLowerCase().replace(/\s+/g, "");
+  return `status-option-${normalized}`;
+}
 
 export const AVATAR_BACKGROUND_PALETTE = [
   "#0b3d91",
@@ -629,10 +639,15 @@ export function calculateProjectStatistics(project) {
   const oldCompleted = archivedMetrics.Completed || 0;
   const oldCancelled = archivedMetrics.Cancelled || 0;
 
+  const total = projectTasks.length + oldCompleted + oldCancelled;
+  const done = completedCount + oldCompleted;
+  const progressPct = total > 0 ? Math.round((done / total) * 100) : 0;
+
   return {
     tasks: projectTasks,
-    total: projectTasks.length + oldCompleted + oldCancelled,
-    done: completedCount + oldCompleted,
+    total,
+    done,
+    progress: progressPct,
     open: projectTasks.filter(isTaskOpen).length,
     late: projectTasks.filter(isTaskOverdue).length,
     oldCompleted,

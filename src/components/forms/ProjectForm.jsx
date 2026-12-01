@@ -129,7 +129,6 @@ function ProjectForm({ projectToEdit, p }) {
     description: defaultValues.description || "",
     ownerId: String(defaultValues.ownerId || ""),
     status: defaultValues.status,
-    progress: String(defaultValues.progress || 0),
     budget: defaultValues.budget ? String(defaultValues.budget) : "",
     startDate: String(defaultValues.startDate || "").slice(0, 10),
     due: String(defaultValues.due || "").slice(0, 10),
@@ -186,14 +185,6 @@ function ProjectForm({ projectToEdit, p }) {
       });
     }
 
-    if (!isStatusLocked) {
-      validationErrors.progress = validateNumericField(formData.progress, {
-        label: "Progress",
-        min: 0,
-        max: 100
-      });
-    }
-
     Object.keys(validationErrors).forEach(key => {
       if (!validationErrors[key]) delete validationErrors[key];
     });
@@ -210,7 +201,7 @@ function ProjectForm({ projectToEdit, p }) {
       description: formData.description.trim(),
       ownerId: Number(formData.ownerId),
       status: formData.status,
-      progress: Number(formData.progress) || 0,
+      progress: 0,
       budget: formData.budget,
       startDate: formData.startDate,
       due: formData.due,
@@ -332,29 +323,6 @@ function ProjectForm({ projectToEdit, p }) {
               <option key={status}>{status}</option>
             ))}
           </select>
-        </FormField>
-
-        <FormField label="Progress (%)" errorMessage={formErrors.progress}>
-          <input
-            className="i"
-            type="number"
-            min="0"
-            max="100"
-            id="pP"
-            disabled={isStatusLocked}
-            value={formData.progress}
-            onChange={event => {
-              updateFormField("progress", event.target.value);
-              setFormErrors(previous => ({
-                ...previous,
-                progress: validateNumericField(event.target.value, {
-                  label: "Progress",
-                  min: 0,
-                  max: 100
-                })
-              }));
-            }}
-          />
         </FormField>
 
         <FormField label="Budget (INR)" errorMessage={formErrors.budget}>

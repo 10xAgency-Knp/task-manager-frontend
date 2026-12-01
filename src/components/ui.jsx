@@ -27,6 +27,8 @@ import {
   getAvailableStatusChoices,
   PRIORITY_BADGE_CLASSES,
   TASK_STATUS_BADGE_CLASSES,
+  getTaskStatusClass,
+  getTaskStatusOptionClass,
   hasTeamView,
   isCurrentUserAdmin,
   isCurrentUserSuperAdmin
@@ -439,18 +441,33 @@ export function TaskStatusSelectCell({ task, t }) {
     setSelectedStatus(null);
   };
 
+  const activeStatus = selectedStatus || resolvedTask.status;
+
   return (
     <select
-      className="i"
+      className={`i ${getTaskStatusClass(activeStatus)}`}
       data-st={resolvedTask.id}
-      style={{ padding: "5px 24px 5px 8px", backgroundPosition: "right 6px center", backgroundSize: "12px 12px", fontSize: 12, width: "auto" }}
-      value={selectedStatus || resolvedTask.status}
+      style={{
+        padding: "5px 24px 5px 8px",
+        backgroundPosition: "right 6px center",
+        backgroundSize: "12px 12px",
+        fontSize: 12,
+        width: "auto",
+        fontWeight: 650,
+        borderRadius: "8px"
+      }}
+      value={activeStatus}
       disabled={isBusy}
       onClick={event => event.stopPropagation()}
       onChange={handleStatusChange}
     >
       {getAvailableStatusChoices(resolvedTask.status).map(statusChoice => (
-        <option key={statusChoice}>{statusChoice}</option>
+        <option
+          key={statusChoice}
+          className={getTaskStatusOptionClass(statusChoice)}
+        >
+          {statusChoice}
+        </option>
       ))}
     </select>
   );
@@ -511,7 +528,9 @@ export function TaskTable({ list, opts = {}, onEdit, onDel }) {
                       <> &middot; {taskItem.commentCount} comment{taskItem.commentCount === 1 ? "" : "s"}</>
                     ) : null}
                   </div>
-                  <div className="strong">{taskItem.title}</div>
+                  <div className={"strong" + (taskItem.status === "Completed" ? " task-completed-title" : "")}>
+                    {taskItem.title}
+                  </div>
                   {(taskItem.tags || []).length ? (
                     <div style={{ marginTop: 4 }}>
                       {taskItem.tags.slice(0, 4).map(tagName => (

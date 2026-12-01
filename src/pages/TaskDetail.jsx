@@ -25,6 +25,7 @@ import {
   getProjectNameById,
   getFieldValidationLimit,
   TASK_STATUS_BADGE_CLASSES,
+  getTaskStatusClass,
   PRIORITY_BADGE_CLASSES,
   validateUploadFile,
   readFileAsDataUrl,
@@ -183,7 +184,10 @@ function TaskBody({ taskDetail, taskId, reload }) {
                 {task.categoryLabel ? <span className="pill">{task.categoryLabel}</span> : null}
               </div>
 
-              <h2 style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-.4px", lineHeight: 1.3 }}>
+              <h2
+                className={task.status === "Completed" ? "task-completed-title" : ""}
+                style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-.4px", lineHeight: 1.3 }}
+              >
                 {task.title}
               </h2>
 
@@ -315,7 +319,7 @@ function TaskBody({ taskDetail, taskId, reload }) {
                   <button
                     key={statusName}
                     data-setstatus={statusName}
-                    className={statusName === task.status ? "on" : undefined}
+                    className={statusName === task.status ? `on ${getTaskStatusClass(statusName)}` : undefined}
                     disabled={statusChangeInProgress === statusName}
                     onClick={() => handleStatusChange(statusName)}
                   >

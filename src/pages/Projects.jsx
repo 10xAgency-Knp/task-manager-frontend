@@ -163,7 +163,7 @@ export function Projects() {
 
                 <div className="progress-row" style={{ marginTop: 12 }}>
                   <span>Progress</span>
-                  <b>{project.progress}%</b>
+                  <b>{statistics.progress}%</b>
                 </div>
 
                 <div
@@ -171,12 +171,12 @@ export function Projects() {
                     "bar" +
                     (project.status === "At Risk"
                       ? " red"
-                      : project.progress >= 100
+                      : statistics.progress >= 100
                       ? " green"
                       : "")
                   }
                 >
-                  <i style={{ width: `${Math.min(100, project.progress)}%` }} />
+                  <i style={{ width: `${Math.min(100, statistics.progress)}%` }} />
                 </div>
 
                 <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 12 }}>
@@ -411,11 +411,11 @@ export function ProjectDetail({ id }) {
           </div>
 
           <div className="progress-row" style={{ marginTop: 12 }}>
-            <span>Reported progress</span>
-            <b>{project.progress}%</b>
+            <span>Progress</span>
+            <b>{statistics.progress}%</b>
           </div>
-          <div className={"bar" + (project.progress >= 100 ? " green" : "")} style={{ height: 8 }}>
-            <i style={{ width: `${Math.min(100, project.progress)}%` }} />
+          <div className={"bar" + (statistics.progress >= 100 ? " green" : "")} style={{ height: 8 }}>
+            <i style={{ width: `${Math.min(100, statistics.progress)}%` }} />
           </div>
 
           <MetadataDatesLine item={project} />

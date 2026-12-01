@@ -226,6 +226,66 @@ tr.clickable{cursor:pointer}
 .b-violet{background:var(--violetSoft);color:#5b3ed6}
 .b-cyan{background:var(--cyanSoft);color:#1f5b8f}
 .b-grey{background:var(--greySoft);color:#65718c}
+
+/* Specific Task Status Classes (Badges, Dropdowns & Labels) */
+.b-status-todo,
+.status-todo {
+  background-color: #f1f5f9 !important;
+  color: #475569 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.b-status-inprogress,
+.status-inprogress {
+  background-color: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #7dd3fc !important;
+}
+
+.b-status-onhold,
+.status-onhold {
+  background-color: #fee2e2 !important;
+  color: #991b1b !important;
+  border-color: #fca5a5 !important;
+}
+
+.b-status-review,
+.status-review {
+  background-color: #fef9c3 !important;
+  color: #854d0e !important;
+  border-color: #fde047 !important;
+}
+
+.b-status-completed,
+.status-completed {
+  background-color: #15803d !important;
+  color: #ffffff !important;
+  border-color: #166534 !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+.b-status-cancelled,
+.status-cancelled {
+  background-color: #991b1b !important;
+  color: #ffffff !important;
+  border-color: #7f1d1d !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+/* Dropdown option styles for task statuses */
+.status-option-todo { background-color: #f1f5f9; color: #475569; }
+.status-option-inprogress { background-color: #e0f2fe; color: #0369a1; }
+.status-option-onhold { background-color: #fee2e2; color: #991b1b; }
+.status-option-review { background-color: #fef9c3; color: #854d0e; }
+.status-option-completed { background-color: #15803d; color: #ffffff; }
+.status-option-cancelled { background-color: #991b1b; color: #ffffff; }
+
+/* Completed task title strikethrough in listings */
+.task-completed-title {
+  text-decoration: line-through !important;
+  color: var(--muted) !important;
+  opacity: 0.85;
+}
 .pill{display:inline-block;padding:2px 8px;border-radius:7px;background:var(--surface2);border:1px solid var(--border);
   font-size:11.3px;color:var(--text2);font-weight:580;white-space:nowrap}
 .role-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:10.2px;font-weight:750;

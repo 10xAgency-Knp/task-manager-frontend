@@ -31,6 +31,8 @@ import {
   STATUS_HEX_COLORS,
   PRIORITY_BADGE_CLASSES,
   TASK_STATUS_BADGE_CLASSES,
+  getTaskStatusClass,
+  getTaskStatusOptionClass,
   getProjectNameById,
   formatShortDisplayDate,
   can,
@@ -238,14 +240,15 @@ export function TaskList({ scope }) {
           </select>
 
           <select
-            className="i sel"
+            className={`i sel ${taskFilters.statusFilter ? getTaskStatusClass(taskFilters.statusFilter) : ""}`}
             id="fStatus"
+            style={taskFilters.statusFilter ? { fontWeight: 650 } : undefined}
             value={taskFilters.statusFilter}
             onChange={event => updateTaskFilters({ statusFilter: event.target.value })}
           >
             <option value="">Any status</option>
             {STATUSES.map(status => (
-              <option key={status}>{status}</option>
+              <option key={status} className={getTaskStatusOptionClass(status)}>{status}</option>
             ))}
           </select>
 
@@ -443,7 +446,9 @@ export function TeamWorkload() {
                             onClick={() => navigateToDetail("task", task.id)}
                           >
                             <div style={{ minWidth: 0, flex: 1 }}>
-                              <div className="t ellipsis">{task.title}</div>
+                              <div className={"t ellipsis" + (task.status === "Completed" ? " task-completed-title" : "")}>
+                                {task.title}
+                              </div>
                               <div
                                 className="s"
                                 style={isLate ? { color: "#d94b4b", fontWeight: 650 } : undefined}
@@ -692,7 +697,9 @@ function KanbanCard({ task, t, dragRef, drag }) {
         </span>
       </div>
 
-      <div className="kcard-title">{resolvedTask.title}</div>
+      <div className={"kcard-title" + (resolvedTask.status === "Completed" ? " task-completed-title" : "")}>
+        {resolvedTask.title}
+      </div>
 
       {resolvedTask.project ? (
         <div className="muted ellipsis" style={{ fontSize: 11 }}>
@@ -792,7 +799,7 @@ export function Calendar() {
           return (
             <div
               key={task.id}
-              className={"cal-ev " + statusClass}
+              className={"cal-ev " + statusClass + (task.status === "Completed" ? " task-completed-title" : "")}
               data-task={task.id}
               title={`${task.id} - ${task.title} (${task.status})`}
               onClick={() => navigateToDetail("task", task.id)}
