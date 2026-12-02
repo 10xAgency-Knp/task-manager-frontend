@@ -655,6 +655,11 @@ export function calculateProjectStatistics(project) {
   };
 }
 
+export function isTaskCompletedLate(task) {
+  if (!task || task.status !== "Completed" || !task.due || !task.completedAt) return false;
+  return String(task.completedAt).slice(0, 10) > String(task.due).slice(0, 10);
+}
+
 /**
  * Computes workload statistics for a specific user ID.
  * @param {number|string} userId
@@ -668,6 +673,7 @@ export function getUserWorkloadMetrics(userId) {
     tasks: assignedTasks,
     open: assignedTasks.filter(isTaskOpen),
     done: assignedTasks.filter(task => task.status === "Completed"),
+    completedLate: assignedTasks.filter(isTaskCompletedLate),
     oldDone: archivedUserMetrics.done || 0,
     oldProjects: archivedUserMetrics.projects || {},
     late: assignedTasks.filter(isTaskOverdue),

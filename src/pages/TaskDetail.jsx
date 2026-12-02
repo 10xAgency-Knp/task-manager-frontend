@@ -18,6 +18,7 @@ import {
   canChangeTaskStatus,
   getAvailableStatusChoices,
   isTaskOverdue,
+  isTaskCompletedLate,
   formatDisplayDate,
   formatDateTime,
   formatByteSize,
@@ -129,6 +130,7 @@ function TaskBody({ taskDetail, taskId, reload }) {
     : task.progress || 0;
 
   const isLate = isTaskOverdue({ status: task.status, due: task.due });
+  const isCompletedLate = isTaskCompletedLate(task);
   const [statusChangeInProgress, setStatusChangeInProgress] = useState("");
 
   const handleStatusChange = async nextStatus => {
@@ -194,6 +196,13 @@ function TaskBody({ taskDetail, taskId, reload }) {
               {isLate ? (
                 <div style={{ marginTop: 8 }}>
                   <span className="badge b-red">Overdue: was due {formatDisplayDate(task.due)}</span>
+                </div>
+              ) : isCompletedLate ? (
+                <div style={{ marginTop: 8 }}>
+                  <span className="badge b-amber">
+                    Completed late: due {formatDisplayDate(task.due)}, completed{" "}
+                    {formatDisplayDate(task.completedAt)}
+                  </span>
                 </div>
               ) : null}
             </div>

@@ -18,6 +18,7 @@ import {
   getUserById,
   canViewUser,
   isTaskOverdue,
+  isTaskCompletedLate,
   formatShortDisplayDate,
   formatDateTime,
   getProjectNameById,
@@ -508,6 +509,7 @@ export function TaskTable({ list, opts = {}, onEdit, onDel }) {
         <tbody>
           {list.map(taskItem => {
             const isOverdue = isTaskOverdue(taskItem);
+            const isCompletedLate = isTaskCompletedLate(taskItem);
             const subtasks = taskItem.subtasks || [];
             const completedSubtaskCount = subtasks.filter(sub => Number(sub.done)).length;
 
@@ -570,10 +572,16 @@ export function TaskTable({ list, opts = {}, onEdit, onDel }) {
 
                 <td
                   className="nowrap"
-                  style={isOverdue ? { color: "#d94b4b", fontWeight: 650 } : undefined}
+                  style={
+                    isOverdue
+                      ? { color: "#d94b4b", fontWeight: 650 }
+                      : isCompletedLate
+                      ? { color: "#b45309", fontWeight: 650 }
+                      : undefined
+                  }
                 >
                   {formatShortDisplayDate(taskItem.due)}
-                  {isOverdue ? " (late)" : ""}
+                  {isOverdue ? " (late)" : isCompletedLate ? " (completed late)" : ""}
                 </td>
 
                 {opts.compact ? null : (

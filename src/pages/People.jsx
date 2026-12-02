@@ -358,7 +358,7 @@ export function UserPage({ id }) {
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="kpis" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpis" style={{ gridTemplateColumns: "repeat(5,1fr)" }}>
         <KpiCard
           label="Open Tasks"
           value={workload.open.length}
@@ -374,6 +374,14 @@ export function UserPage({ id }) {
           iconName="check"
           color="#5aa236"
           bg="#eef7e8"
+        />
+        <KpiCard
+          label="Completed Late"
+          value={workload.completedLate.length}
+          foot={workload.completedLate.length ? "After deadline" : "All on time"}
+          iconName="clock"
+          color="#e0a13a"
+          bg="#fdf3e2"
         />
         <KpiCard
           label="Overdue"
@@ -570,6 +578,105 @@ function AnalyticsTrendSparkline({ values, labels }) {
   );
 }
 
+const WORKLOAD_CHART_SERIES = [
+  { key: "onTime", label: "On Time", color: "#15803d" },
+  { key: "completedLate", label: "Completed Late", color: "#e0a13a" },
+  { key: "open", label: "Open", color: "#0284c7" },
+  { key: "overdue", label: "Overdue", color: "#d94b4b" }
+];
+
+function UserWorkloadGroupedChart({ people }) {
+  if (!people?.length) return null;
+
+  const rows = people.slice(0, 12).map(p => {
+    const completedLate = p.completedLate || 0;
+    const onTime = Math.max(0, (p.done || 0) - completedLate);
+    return {
+      id: p.id,
+      name: p.name || "Unknown",
+      onTime,
+      completedLate,
+      open: p.open || 0,
+      overdue: p.overdue || 0
+    };
+  });
+
+  const maxVal = Math.max(
+    1,
+    ...rows.flatMap(r => WORKLOAD_CHART_SERIES.map(s => r[s.key]))
+  );
+
+  return (
+    <div className="card" style={{ marginBottom: 15 }}>
+      <div className="card-head">
+        <div>
+          <h3>User-wise task &amp; deadline breakdown</h3>
+          <div className="sub">On-time vs. completed late, open, and overdue tasks per member</div>
+        </div>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11.5, color: "var(--muted)" }}>
+          {WORKLOAD_CHART_SERIES.map(s => (
+            <span key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <i style={{ width: 9, height: 9, borderRadius: 2, background: s.color, display: "inline-block" }} />
+              {s.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="card-body" style={{ overflowX: "auto" }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: `repeat(${rows.length}, minmax(74px, 1fr))`,
+            gap: 14,
+            alignItems: "end",
+            minHeight: 170,
+            paddingTop: 12,
+            borderBottom: "1px solid var(--border2)"
+          }}
+        >
+          {rows.map(row => (
+            <div
+              key={row.id}
+              className="clickable"
+              onClick={() => navigateToDetail("user", row.id)}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, paddingBottom: 8 }}
+              title={`${row.name}: ${row.onTime} On Time · ${row.completedLate} Completed Late · ${row.open} Open · ${row.overdue} Overdue`}
+            >
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 125 }}>
+                {WORKLOAD_CHART_SERIES.map(s => {
+                  const val = row[s.key];
+                  const pct = val > 0 ? Math.max(8, Math.round((val / maxVal) * 100)) : 4;
+                  return (
+                    <div
+                      key={s.key}
+                      title={`${row.name} — ${s.label}: ${val}`}
+                      style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%" }}
+                    >
+                      <span style={{ fontSize: 10, color: "var(--muted)", marginBottom: 2 }}>{val}</span>
+                      <div
+                        style={{
+                          width: 11,
+                          height: `${pct}%`,
+                          background: s.color,
+                          borderRadius: "3px 3px 0 0",
+                          opacity: val > 0 ? 1 : 0.2
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <span className="ellipsis" style={{ fontSize: 11.5, fontWeight: 600, maxWidth: "100%" }}>
+                {row.name.split(" ")[0]}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Reports() {
   const [errorMessage, setErrorMessage] = useState("");
   const [, setForceUpdate] = useState(0);
@@ -720,6 +827,9 @@ export function Reports() {
         </div>
       </div>
 
+      {/* User-Wise Grouped Bar Chart */}
+      <UserWorkloadGroupedChart people={reportsData.people} />
+
       {/* Workload per Person Table */}
       <div className="card" style={{ marginBottom: 15 }}>
         <div className="card-head">
@@ -738,6 +848,7 @@ export function Reports() {
                 <th>Member</th>
                 <th>Open</th>
                 <th>Completed</th>
+                <th>Completed Late</th>
                 <th>Overdue</th>
                 <th>Estimated</th>
                 <th>Spent</th>
@@ -755,6 +866,18 @@ export function Reports() {
                       <span className="strong">{person.open}</span>
                     </td>
                     <td>{person.done}</td>
+                    <td>
+                      {person.completedLate ? (
+                        <span
+                          className="badge b-amber"
+                          title={`${person.completedLate} of ${person.done} completed tasks were finished after the due date`}
+                        >
+                          {person.completedLate}
+                        </span>
+                      ) : (
+                        <span className="muted">0</span>
+                      )}
+                    </td>
                     <td>
                       {person.overdue ? (
                         <span className="badge b-red">{person.overdue}</span>
