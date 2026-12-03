@@ -24,6 +24,7 @@ function AudioNotePlayer({ src, isMe }) {
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
+  const bars = [35, 60, 45, 80, 55, 90, 40, 70, 85, 50, 65, 95, 45, 75, 60, 85, 40, 70, 55, 80, 50, 65, 45, 35];
 
   const fmt = sec => {
     if (!Number.isFinite(sec) || sec < 0) return "0:00";
@@ -42,13 +43,23 @@ function AudioNotePlayer({ src, isMe }) {
     }
   };
 
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const pct = safeDuration > 0 ? Math.min(100, (current / safeDuration) * 100) : 0;
+
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, width: 230, maxWidth: "100%", padding: "4px 2px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, width: 235, maxWidth: "100%", padding: "4px 2px" }}>
       <audio
         ref={audioRef}
         src={src}
         preload="metadata"
-        onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)}
+        onLoadedMetadata={e => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setDuration(d);
+        }}
+        onDurationChange={e => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setDuration(d);
+        }}
         onTimeUpdate={e => setCurrent(e.currentTarget.currentTime || 0)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
@@ -75,25 +86,44 @@ function AudioNotePlayer({ src, isMe }) {
       >
         {playing ? "❚❚" : "▶"}
       </button>
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-        <input
-          type="range"
-          min={0}
-          max={duration || 100}
-          step={0.1}
-          value={Math.min(current, duration || 100)}
-          onChange={e => {
-            const val = Number(e.target.value);
-            if (audioRef.current && duration) {
-              audioRef.current.currentTime = val;
-              setCurrent(val);
-            }
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
+        <div
+          role="slider"
+          aria-label="Audio progress"
+          aria-valuemin={0}
+          aria-valuemax={safeDuration || 100}
+          aria-valuenow={current}
+          onClick={e => {
+            if (!audioRef.current || !safeDuration) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            audioRef.current.currentTime = ratio * safeDuration;
+            setCurrent(ratio * safeDuration);
           }}
-          style={{ width: "100%", accentColor: isMe ? "#fff" : "var(--navy)", cursor: "pointer", height: 4 }}
-        />
+          style={{ display: "flex", alignItems: "center", gap: 2, height: 22, cursor: safeDuration ? "pointer" : "default" }}
+        >
+          {bars.map((h, idx) => {
+            const barPct = ((idx + 1) / bars.length) * 100;
+            const active = barPct <= pct;
+            return (
+              <span
+                key={idx}
+                style={{
+                  flex: 1,
+                  height: `${h}%`,
+                  borderRadius: 2,
+                  background: active
+                    ? (isMe ? "#fff" : "var(--navy)")
+                    : (isMe ? "rgba(255,255,255,0.35)" : "rgba(33,59,106,0.25)"),
+                  transition: "background 0.15s",
+                }}
+              />
+            );
+          })}
+        </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.8 }}>
           <span>{fmt(current)}</span>
-          <span>{fmt(duration)}</span>
+          <span>{safeDuration ? fmt(safeDuration) : "Voice note"}</span>
         </div>
       </div>
     </div>
@@ -170,6 +200,7 @@ export function Messages() {
   const [mentionedUsers, setMentionedUsers] = useState([]);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
+  const [recordLevels, setRecordLevels] = useState(() => Array(16).fill(18));
   const [lightboxIdx, setLightboxIdx] = useState(null);
   const bottomRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -177,6 +208,8 @@ export function Messages() {
   const recordChunksRef = useRef([]);
   const recordTimerRef = useRef(null);
   const recordCancelledRef = useRef(false);
+  const recordRafRef = useRef(null);
+  const audioCtxRef = useRef(null);
 
   useEffect(() => {
     chatApi.listUsers().then(setChatUsers).catch(() => {});
@@ -299,8 +332,14 @@ export function Messages() {
       recorder.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
         clearInterval(recordTimerRef.current);
+        cancelAnimationFrame(recordRafRef.current);
+        if (audioCtxRef.current) {
+          audioCtxRef.current.close().catch(() => {});
+          audioCtxRef.current = null;
+        }
         setIsRecording(false);
         setRecordingSec(0);
+        setRecordLevels(Array(16).fill(18));
         if (recordCancelledRef.current || !recordChunksRef.current.length) return;
         const blob = new Blob(recordChunksRef.current, { type: recorder.mimeType || "audio/webm" });
         const file = new File([blob], `voice_note_${Date.now()}.webm`, { type: blob.type });
@@ -312,6 +351,27 @@ export function Messages() {
       setIsRecording(true);
       setRecordingSec(0);
       recordTimerRef.current = setInterval(() => setRecordingSec(s => s + 1), 1000);
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioCtxRef.current = ctx;
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 64;
+          ctx.createMediaStreamSource(stream).connect(analyser);
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            analyser.getByteFrequencyData(data);
+            const next = Array.from({ length: 16 }, (_, i) => {
+              const v = data[i % data.length] || 0;
+              return Math.max(16, Math.min(100, Math.round((v / 255) * 100)));
+            });
+            setRecordLevels(next);
+            recordRafRef.current = requestAnimationFrame(tick);
+          };
+          tick();
+        }
+      } catch {}
     } catch {
       showToast("Microphone access denied or unavailable", "err");
     }
@@ -636,7 +696,14 @@ export function Messages() {
                               }}
                             >
                           {m.reply_to ? (
-                            <div style={{ fontSize: 11, padding: "4px 8px", marginBottom: 6, borderRadius: 8, background: isMe ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.06)", borderLeft: "3px solid var(--green)" }}>
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              title="Jump to replied message"
+                              onClick={() => jumpToMessage(m.reply_to.id)}
+                              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") jumpToMessage(m.reply_to.id); }}
+                              style={{ fontSize: 11, padding: "4px 8px", marginBottom: 6, borderRadius: 8, background: isMe ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.06)", borderLeft: "3px solid var(--green)", cursor: "pointer" }}
+                            >
                               <div style={{ fontWeight: 700 }}>{m.reply_to.sender_name}</div>
                               <div className="ellipsis">{m.reply_to.body || "Attachment"}</div>
                             </div>
@@ -849,8 +916,13 @@ export function Messages() {
                   </button>
                   {isRecording ? (
                     <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", borderRadius: 10, background: "var(--redSoft, #fde8e8)", color: "var(--red)" }}>
-                      <span style={{ fontWeight: 700, fontSize: 12.5 }}>● Recording {Math.floor(recordingSec / 60)}:{String(recordingSec % 60).padStart(2, "0")}</span>
-                      <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: "auto", padding: "2px 8px" }} onClick={() => stopRecording(true)}>Cancel</button>
+                      <span style={{ fontWeight: 700, fontSize: 12.5, flexShrink: 0 }}>● {Math.floor(recordingSec / 60)}:{String(recordingSec % 60).padStart(2, "0")}</span>
+                      <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 2, height: 22, minWidth: 60 }}>
+                        {recordLevels.map((lvl, idx) => (
+                          <span key={idx} style={{ flex: 1, height: `${lvl}%`, background: "var(--red)", borderRadius: 2, transition: "height 0.08s ease" }} />
+                        ))}
+                      </div>
+                      <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "2px 8px" }} onClick={() => stopRecording(true)}>Cancel</button>
                       <button type="button" className="btn btn-primary btn-sm" style={{ padding: "2px 10px" }} onClick={() => stopRecording(false)}>Send Voice</button>
                     </div>
                   ) : (

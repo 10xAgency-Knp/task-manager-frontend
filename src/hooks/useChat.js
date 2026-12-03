@@ -223,6 +223,15 @@ export function useChat(currentUser) {
         const withoutTemp = prev.filter(m => m.id !== tempId);
         return withoutTemp.some(m => m.id === saved.id) ? withoutTemp : [...withoutTemp, saved];
       });
+      if (attachment) {
+        const convIdSnapshot = activeId;
+        setTimeout(() => {
+          chatApi.getMessages(convIdSnapshot, 1).then(res => {
+            const list = res?.data || [];
+            setMessages(prev => (prev.length <= list.length ? list : prev));
+          }).catch(() => {});
+        }, 1200);
+      }
       setConversations(prev =>
         prev.map(c =>
           c.id === activeId
