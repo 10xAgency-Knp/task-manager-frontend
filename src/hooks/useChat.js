@@ -221,7 +221,9 @@ export function useChat(currentUser) {
       const saved = await chatApi.sendMessage(activeId, { body: body?.trim(), attachment, replyToId: replyTo?.id, mentionedUserIds });
       setMessages(prev => {
         const withoutTemp = prev.filter(m => m.id !== tempId);
-        return withoutTemp.some(m => m.id === saved.id) ? withoutTemp : [...withoutTemp, saved];
+        return withoutTemp.some(m => m.id === saved.id)
+          ? withoutTemp.map(m => (m.id === saved.id ? saved : m))
+          : [...withoutTemp, saved];
       });
       if (attachment) {
         const convIdSnapshot = activeId;
