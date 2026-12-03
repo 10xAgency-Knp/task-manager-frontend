@@ -19,6 +19,87 @@ function formatDayLabel(iso) {
   return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
 }
 
+function AudioNotePlayer({ src, isMe }) {
+  const audioRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  const fmt = sec => {
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, "0")}`;
+  };
+
+  const toggle = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (playing) {
+      el.pause();
+    } else {
+      el.play().catch(() => {});
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, width: 230, maxWidth: "100%", padding: "4px 2px" }}>
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)}
+        onTimeUpdate={e => setCurrent(e.currentTarget.currentTime || 0)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setCurrent(0); }}
+      />
+      <button
+        type="button"
+        aria-label={playing ? "Pause voice note" : "Play voice note"}
+        onClick={toggle}
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: "50%",
+          border: "none",
+          background: isMe ? "rgba(255,255,255,0.22)" : "var(--navy)",
+          color: "#fff",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: "pointer",
+          flexShrink: 0,
+          fontSize: 12,
+        }}
+      >
+        {playing ? "❚❚" : "▶"}
+      </button>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+        <input
+          type="range"
+          min={0}
+          max={duration || 100}
+          step={0.1}
+          value={Math.min(current, duration || 100)}
+          onChange={e => {
+            const val = Number(e.target.value);
+            if (audioRef.current && duration) {
+              audioRef.current.currentTime = val;
+              setCurrent(val);
+            }
+          }}
+          style={{ width: "100%", accentColor: isMe ? "#fff" : "var(--navy)", cursor: "pointer", height: 4 }}
+        />
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.8 }}>
+          <span>{fmt(current)}</span>
+          <span>{fmt(duration)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Messages() {
   usePageHeader("Messages", "Real-time workspace chat");
   const currentUser = appStore.currentUser;
@@ -200,7 +281,10 @@ export function Messages() {
 
   const openLightboxByMsgId = msgId => {
     const idx = mediaItems.findIndex(item => item.id === msgId);
-    if (idx !== -1) setLightboxIdx(idx);
+    if (idx !== -1) {
+      if (window.innerWidth <= 900) setShowInfo(false);
+      setLightboxIdx(idx);
+    }
   };
 
   const startRecording = async () => {
@@ -570,7 +654,7 @@ export function Messages() {
                                 </button>
                               ) : isAudioFile(m.attachment_url) ? (
                                 <div style={{ marginBottom: m.body ? 6 : 0 }}>
-                                  <audio key={mediaUrl} controls preload="metadata" src={mediaUrl} style={{ maxWidth: "100%", width: 230, height: 34, display: "block" }} />
+                                  <AudioNotePlayer key={mediaUrl} src={mediaUrl} isMe={isMe} />
                                   <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>{getAttachmentName(m.attachment_url)}</div>
                                 </div>
                               ) : (
