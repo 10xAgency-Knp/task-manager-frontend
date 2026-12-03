@@ -251,6 +251,8 @@ function UserPermissionsSummary({user, permissionsData}) {
  */
 export function Permissions() {
     const [permissionsData, fetchError, reloadPermissions] = useServerData(() => API.permissions(), []);
+    const [nameFilter, setNameFilter] = useState("");
+    const [roleFilter, setRoleFilter] = useState("all");
 
     if (!canPerform.permissions()) {
         return <AccessDeniedBox
@@ -406,6 +408,39 @@ export function Permissions() {
                 </div>
             </div>
 
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+                <input
+                    className="i"
+                    style={{ maxWidth: 260 }}
+                    placeholder="Filter by name, email, or designation..."
+                    value={nameFilter}
+                    onChange={e => setNameFilter(e.target.value)}
+                />
+                <select
+                    className="i"
+                    style={{ maxWidth: 180 }}
+                    value={roleFilter}
+                    onChange={e => setRoleFilter(e.target.value)}
+                >
+                    <option value="all">All Roles</option>
+                    <option value="admin">Admin</option>
+                    <option value="manager">Manager</option>
+                    <option value="employee">Employee</option>
+                </select>
+                {(nameFilter || roleFilter !== "all") && (
+                    <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                            setNameFilter("");
+                            setRoleFilter("all");
+                        }}
+                    >
+                        Clear
+                    </button>
+                )}
+            </div>
+
             <div className="card">
                 <div className="table-wrap">
                     <table>
@@ -418,7 +453,23 @@ export function Permissions() {
                         </tr>
                         </thead>
                         <tbody>
-                        {permissionsData.users.map((user) => (
+                        {(() => {
+                            const q = nameFilter.trim().toLowerCase();
+                            const filtered = permissionsData.users.filter(user => {
+                                const matchesRole = roleFilter === "all" || String(user.role || "").toLowerCase() === roleFilter;
+                                const matchesName = !q || [user.name, user.email, user.designation].some(v => String(v || "").toLowerCase().includes(q));
+                                return matchesRole && matchesName;
+                            });
+                            if (!filtered.length) {
+                                return (
+                                    <tr>
+                                        <td colSpan={4} className="muted" style={{ textAlign: "center", padding: 24 }}>
+                                            No matching users found
+                                        </td>
+                                    </tr>
+                                );
+                            }
+                            return filtered.map((user) => (
                             <tr key={user.id}>
                                 <td>
                                     <div className="strong">{user.name}</div>
@@ -474,7 +525,8 @@ export function Permissions() {
                                     </div>
                                 </td>
                             </tr>
-                        ))}
+                        ));
+                        })()}
                         </tbody>
                     </table>
                 </div>
