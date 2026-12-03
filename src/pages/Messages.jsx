@@ -536,7 +536,7 @@ export function Messages() {
                                 </a>
                               ) : isAudioFile(m.attachment_url) ? (
                                 <div style={{ marginBottom: m.body ? 6 : 0 }}>
-                                  <audio controls src={mediaUrl} style={{ maxWidth: "100%", width: 230, height: 34, display: "block" }} />
+                                  <audio key={mediaUrl} controls preload="metadata" src={mediaUrl} style={{ maxWidth: "100%", width: 230, height: 34, display: "block" }} />
                                   <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>{getAttachmentName(m.attachment_url)}</div>
                                 </div>
                               ) : (
@@ -881,11 +881,14 @@ export function Messages() {
             const mediaMsgs = messages.filter(m => m.attachment_url && /\.(png|jpe?g|gif|webp|mp4|webm)(\?.*)?$/i.test(m.attachment_url) && !isAudioFile(m.attachment_url));
             return mediaMsgs.length ? (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
-                {mediaMsgs.map(m => (
-                  <a key={m.id} href={m.attachment_url} target="_blank" rel="noreferrer" style={{ display: "block", borderRadius: 8, overflow: "hidden", border: "1px solid var(--border2)" }}>
-                    <img src={m.attachment_url} alt={getAttachmentName(m.attachment_url)} style={{ width: "100%", height: 90, objectFit: "cover", display: "block" }} />
-                  </a>
-                ))}
+                {mediaMsgs.map(m => {
+                  const mediaUrl = resolveMediaUrl(m.attachment_url);
+                  return (
+                    <a key={m.id} href={mediaUrl} target="_blank" rel="noreferrer" style={{ display: "block", borderRadius: 8, overflow: "hidden", border: "1px solid var(--border2)" }}>
+                      <img src={mediaUrl} alt={getAttachmentName(m.attachment_url)} style={{ width: "100%", height: 90, objectFit: "cover", display: "block" }} />
+                    </a>
+                  );
+                })}
               </div>
             ) : <div className="muted" style={{ fontSize: 12, textAlign: "center", padding: "16px 0" }}>No shared media yet</div>;
           })() : infoTab === "files" ? (() => {
@@ -893,7 +896,7 @@ export function Messages() {
             return fileMsgs.length ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {fileMsgs.map(m => (
-                  <a key={m.id} href={m.attachment_url} target="_blank" rel="noreferrer" style={{ fontSize: 12, padding: "8px 10px", borderRadius: 8, background: "var(--surface2)", border: "1px solid var(--border2)", color: "var(--navy)", textDecoration: "none", display: "flex", alignItems: "center", gap: 6, wordBreak: "break-word" }}>
+                  <a key={m.id} href={resolveMediaUrl(m.attachment_url)} target="_blank" rel="noreferrer" style={{ fontSize: 12, padding: "8px 10px", borderRadius: 8, background: "var(--surface2)", border: "1px solid var(--border2)", color: "var(--navy)", textDecoration: "none", display: "flex", alignItems: "center", gap: 6, wordBreak: "break-word" }}>
                     <span>{isAudioFile(m.attachment_url) ? "🎙️" : "📎"}</span>
                     <span className="ellipsis">{getAttachmentName(m.attachment_url)}</span>
                   </a>
