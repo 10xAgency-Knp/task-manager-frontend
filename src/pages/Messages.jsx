@@ -53,14 +53,30 @@ function AudioNotePlayer({ src, isMe }) {
         src={src}
         preload="auto"
         onLoadedMetadata={e => {
-          const d = e.currentTarget.duration;
-          if (Number.isFinite(d) && d > 0) setDuration(d);
+          const el = e.currentTarget;
+          const d = el.duration;
+          if (d === Infinity) {
+            el.currentTime = 1e10;
+          } else if (Number.isFinite(d) && d > 0) {
+            setDuration(d);
+          }
         }}
         onDurationChange={e => {
-          const d = e.currentTarget.duration;
-          if (Number.isFinite(d) && d > 0) setDuration(d);
+          const el = e.currentTarget;
+          const d = el.duration;
+          if (Number.isFinite(d) && d > 0) {
+            setDuration(d);
+            if (el.currentTime > 1e9) el.currentTime = 0;
+          }
         }}
-        onTimeUpdate={e => setCurrent(e.currentTarget.currentTime || 0)}
+        onTimeUpdate={e => {
+          const el = e.currentTarget;
+          if (el.currentTime > 1e9) {
+            el.currentTime = 0;
+            return;
+          }
+          setCurrent(el.currentTime || 0);
+        }}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); setCurrent(0); }}
