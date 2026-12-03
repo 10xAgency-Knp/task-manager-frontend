@@ -224,6 +224,7 @@ export function Messages() {
   const recordChunksRef = useRef([]);
   const recordTimerRef = useRef(null);
   const recordCancelledRef = useRef(false);
+  const recordStartRef = useRef(0);
   const recordRafRef = useRef(null);
   const audioCtxRef = useRef(null);
 
@@ -357,12 +358,17 @@ export function Messages() {
         setRecordingSec(0);
         setRecordLevels(Array(16).fill(18));
         if (recordCancelledRef.current || !recordChunksRef.current.length) return;
+        if (Date.now() - recordStartRef.current <= 1000) {
+          showToast("Voice note must be at least 1 second", "err");
+          return;
+        }
         const blob = new Blob(recordChunksRef.current, { type: recorder.mimeType || "audio/webm" });
         const file = new File([blob], `voice_note_${Date.now()}.webm`, { type: blob.type });
         await sendMessage("", file, replyTo, []);
         setReplyTo(null);
       };
       mediaRecorderRef.current = recorder;
+      recordStartRef.current = Date.now();
       recorder.start();
       setIsRecording(true);
       setRecordingSec(0);
