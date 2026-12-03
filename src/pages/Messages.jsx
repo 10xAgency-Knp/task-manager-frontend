@@ -89,6 +89,7 @@ export function Messages() {
   const [mentionedUsers, setMentionedUsers] = useState([]);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
+  const [lightboxIdx, setLightboxIdx] = useState(null);
   const bottomRef = useRef(null);
   const fileInputRef = useRef(null);
   const mediaRecorderRef = useRef(null);
@@ -172,6 +173,35 @@ export function Messages() {
   };
 
   const isAudioFile = url => /\.(webm|ogg|mp3|wav|m4a)(\?.*)?$/i.test(url || "");
+
+  const mediaItems = useMemo(
+    () =>
+      messages
+        .filter(m => m.attachment_url && /\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(m.attachment_url))
+        .map(m => ({
+          id: m.id,
+          url: resolveMediaUrl(m.attachment_url),
+          name: getAttachmentName(m.attachment_url),
+          sender: m.sender_name,
+        })),
+    [messages]
+  );
+
+  useEffect(() => {
+    if (lightboxIdx === null) return;
+    const onKey = e => {
+      if (e.key === "Escape") setLightboxIdx(null);
+      else if (e.key === "ArrowLeft") setLightboxIdx(i => (i > 0 ? i - 1 : mediaItems.length - 1));
+      else if (e.key === "ArrowRight") setLightboxIdx(i => (i < mediaItems.length - 1 ? i + 1 : 0));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxIdx, mediaItems.length]);
+
+  const openLightboxByMsgId = msgId => {
+    const idx = mediaItems.findIndex(item => item.id === msgId);
+    if (idx !== -1) setLightboxIdx(idx);
+  };
 
   const startRecording = async () => {
     try {
@@ -531,9 +561,13 @@ export function Messages() {
                             (() => {
                               const mediaUrl = resolveMediaUrl(m.attachment_url);
                               return isImage ? (
-                                <a href={mediaUrl} target="_blank" rel="noreferrer" style={{ display: "block", maxWidth: "100%" }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openLightboxByMsgId(m.id)}
+                                  style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", maxWidth: "100%" }}
+                                >
                                   <img src={mediaUrl} alt={getAttachmentName(m.attachment_url)} style={{ maxWidth: "100%", width: 220, height: "auto", borderRadius: 10, display: "block", marginBottom: m.body ? 6 : 0 }} />
-                                </a>
+                                </button>
                               ) : isAudioFile(m.attachment_url) ? (
                                 <div style={{ marginBottom: m.body ? 6 : 0 }}>
                                   <audio key={mediaUrl} controls preload="metadata" src={mediaUrl} style={{ maxWidth: "100%", width: 230, height: 34, display: "block" }} />
@@ -665,6 +699,13 @@ export function Messages() {
               ) : null}
               {attachment ? (
                 <div style={{ padding: "6px 12px", background: "var(--surface2)", borderBottom: "1px solid var(--border2)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5 }}>
+                  {attachment.type?.startsWith("image/") ? (
+                    <img
+                      src={URL.createObjectURL(attachment)}
+                      alt={attachment.name}
+                      style={{ width: 36, height: 36, objectFit: "cover", borderRadius: 6, flexShrink: 0, border: "1px solid var(--border2)" }}
+                    />
+                  ) : null}
                   <span className="ellipsis">📎 {attachment.name}</span>
                   <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "1px 6px" }} onClick={() => setAttachment(null)}>✕</button>
                 </div>
@@ -767,6 +808,126 @@ export function Messages() {
             Select a conversation or click + to start chatting
           </div>
         )}
+        {lightboxIdx !== null && mediaItems[lightboxIdx] ? (
+          <div
+            onClick={() => setLightboxIdx(null)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(10, 18, 34, 0.86)",
+              backdropFilter: "blur(4px)",
+              zIndex: 9999,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 16,
+            }}
+          >
+            <div
+              onClick={e => e.stopPropagation()}
+              style={{
+                width: "100%",
+                maxWidth: 780,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                color: "#fff",
+                marginBottom: 10,
+                gap: 8,
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div className="ellipsis" style={{ fontWeight: 700, fontSize: 13.5 }}>{mediaItems[lightboxIdx].name}</div>
+                <div style={{ fontSize: 11.5, opacity: 0.75 }}>{lightboxIdx + 1} / {mediaItems.length}</div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                <a
+                  href={mediaItems[lightboxIdx].url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm"
+                  style={{ background: "rgba(255,255,255,0.16)", color: "#fff", border: "1px solid rgba(255,255,255,0.25)", textDecoration: "none" }}
+                >
+                  Open
+                </a>
+                <button
+                  type="button"
+                  aria-label="Close media viewer"
+                  className="btn btn-sm"
+                  style={{ background: "rgba(255,255,255,0.16)", color: "#fff", border: "1px solid rgba(255,255,255,0.25)", padding: "4px 10px" }}
+                  onClick={() => setLightboxIdx(null)}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div
+              onClick={e => e.stopPropagation()}
+              style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: "100%", maxWidth: 780, minHeight: "min(60vh, 420px)", padding: "0 48px" }}
+            >
+              {mediaItems.length > 1 ? (
+                <button
+                  type="button"
+                  aria-label="Previous media"
+                  onClick={() => setLightboxIdx(i => (i > 0 ? i - 1 : mediaItems.length - 1))}
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    zIndex: 2,
+                    width: 40,
+                    height: 40,
+                    borderRadius: "50%",
+                    border: "1px solid rgba(255,255,255,0.3)",
+                    background: "rgba(13,27,52,0.75)",
+                    color: "#fff",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 0,
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+              ) : null}
+              <img
+                src={mediaItems[lightboxIdx].url}
+                alt={mediaItems[lightboxIdx].name}
+                style={{ maxWidth: "100%", maxHeight: "72vh", width: "auto", height: "auto", objectFit: "contain", borderRadius: 12, boxShadow: "0 12px 36px rgba(0,0,0,0.45)" }}
+              />
+              {mediaItems.length > 1 ? (
+                <button
+                  type="button"
+                  aria-label="Next media"
+                  onClick={() => setLightboxIdx(i => (i < mediaItems.length - 1 ? i + 1 : 0))}
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    zIndex: 2,
+                    width: 40,
+                    height: 40,
+                    borderRadius: "50%",
+                    border: "1px solid rgba(255,255,255,0.3)",
+                    background: "rgba(13,27,52,0.75)",
+                    color: "#fff",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 0,
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
         {showMobileSearch ? (
           <div style={{ position: "absolute", inset: 0, background: "rgba(13,27,52,0.35)", backdropFilter: "blur(2px)", display: "grid", placeItems: "start center", zIndex: 30, padding: 16, paddingTop: 24 }}>
             <div className="card" style={{ maxWidth: 340, width: "100%", padding: 16, boxShadow: "var(--shadow2)" }}>
@@ -884,9 +1045,14 @@ export function Messages() {
                 {mediaMsgs.map(m => {
                   const mediaUrl = resolveMediaUrl(m.attachment_url);
                   return (
-                    <a key={m.id} href={mediaUrl} target="_blank" rel="noreferrer" style={{ display: "block", borderRadius: 8, overflow: "hidden", border: "1px solid var(--border2)" }}>
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => openLightboxByMsgId(m.id)}
+                      style={{ background: "none", padding: 0, cursor: "pointer", display: "block", borderRadius: 8, overflow: "hidden", border: "1px solid var(--border2)" }}
+                    >
                       <img src={mediaUrl} alt={getAttachmentName(m.attachment_url)} style={{ width: "100%", height: 90, objectFit: "cover", display: "block" }} />
-                    </a>
+                    </button>
                   );
                 })}
               </div>
