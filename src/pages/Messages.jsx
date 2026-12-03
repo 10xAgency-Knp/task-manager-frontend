@@ -158,6 +158,13 @@ export function Messages() {
     await sendMessage(text, file, quote, mentionIds);
   };
 
+  const apiOrigin = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/api\/?$/, "");
+  const resolveMediaUrl = url => {
+    if (!url) return "";
+    if (/^https?:\/\//i.test(url)) return url;
+    return apiOrigin ? `${apiOrigin}${url.startsWith("/") ? "" : "/"}${url}` : url;
+  };
+
   const getAttachmentName = url => {
     if (!url) return "attachment";
     const base = url.split("/").pop().split("?")[0] || "attachment";
@@ -521,20 +528,23 @@ export function Messages() {
                             </div>
                           ) : null}
                           {m.attachment_url ? (
-                            isImage ? (
-                              <a href={m.attachment_url} target="_blank" rel="noreferrer" style={{ display: "block", maxWidth: "100%" }}>
-                                <img src={m.attachment_url} alt={getAttachmentName(m.attachment_url)} style={{ maxWidth: "100%", width: 220, height: "auto", borderRadius: 10, display: "block", marginBottom: m.body ? 6 : 0 }} />
-                              </a>
-                            ) : isAudioFile(m.attachment_url) ? (
-                              <div style={{ marginBottom: m.body ? 6 : 0 }}>
-                                <audio controls src={m.attachment_url} style={{ maxWidth: "100%", width: 230, height: 34, display: "block" }} />
-                                <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>{getAttachmentName(m.attachment_url)}</div>
-                              </div>
-                            ) : (
-                              <a href={m.attachment_url} target="_blank" rel="noreferrer" style={{ color: isMe ? "#fff" : "var(--navy)", textDecoration: "underline", display: "block", marginBottom: m.body ? 4 : 0, wordBreak: "break-word" }}>
-                                📎 {getAttachmentName(m.attachment_url)}
-                              </a>
-                            )
+                            (() => {
+                              const mediaUrl = resolveMediaUrl(m.attachment_url);
+                              return isImage ? (
+                                <a href={mediaUrl} target="_blank" rel="noreferrer" style={{ display: "block", maxWidth: "100%" }}>
+                                  <img src={mediaUrl} alt={getAttachmentName(m.attachment_url)} style={{ maxWidth: "100%", width: 220, height: "auto", borderRadius: 10, display: "block", marginBottom: m.body ? 6 : 0 }} />
+                                </a>
+                              ) : isAudioFile(m.attachment_url) ? (
+                                <div style={{ marginBottom: m.body ? 6 : 0 }}>
+                                  <audio controls src={mediaUrl} style={{ maxWidth: "100%", width: 230, height: 34, display: "block" }} />
+                                  <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>{getAttachmentName(m.attachment_url)}</div>
+                                </div>
+                              ) : (
+                                <a href={mediaUrl} target="_blank" rel="noreferrer" style={{ color: isMe ? "#fff" : "var(--navy)", textDecoration: "underline", display: "block", marginBottom: m.body ? 4 : 0, wordBreak: "break-word" }}>
+                                  📎 {getAttachmentName(m.attachment_url)}
+                                </a>
+                              );
+                            })()
                           ) : null}
                           {m.body === "This message was deleted" ? (
                             <span style={{ fontStyle: "italic", opacity: 0.75 }}>This message was deleted</span>
