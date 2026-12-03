@@ -1227,11 +1227,6 @@ export function Settings() {
                         </div>
                     </div>
                 </div>
-                <div style={{marginTop: 10, fontSize: 12, color: "var(--muted)", fontFamily: "monospace"}}>
-                    {hoveredRow
-                        ? `${hoveredRow.name}: ${hoveredRow.onTime} On Time · ${hoveredRow.completedLate} Completed Late · ${hoveredRow.open} Open · ${hoveredRow.overdue} Overdue`
-                        : "Hover over any user's bars to inspect exact counts"}
-                </div>
             </div>
         </div>
     );
@@ -1467,11 +1462,6 @@ function ProfilePhotoCard() {
                 >
                     {hintMessage.text}
                 </div>
-                <div style={{marginTop: 10, fontSize: 12, color: "var(--muted)", fontFamily: "monospace"}}>
-                    {hoveredRow
-                        ? `${hoveredRow.name}: ${hoveredRow.onTime} On Time · ${hoveredRow.completedLate} Completed Late · ${hoveredRow.open} Open · ${hoveredRow.overdue} Overdue`
-                        : "Hover over any user's bars to inspect exact counts"}
-                </div>
             </div>
         </div>
     );
@@ -1663,11 +1653,6 @@ function DevicePushNotificationsCard() {
                             <Icon name="volOn"/> Test alarm
                         </button>
                     </div>
-                </div>
-                <div style={{marginTop: 10, fontSize: 12, color: "var(--muted)", fontFamily: "monospace"}}>
-                    {hoveredRow
-                        ? `${hoveredRow.name}: ${hoveredRow.onTime} On Time · ${hoveredRow.completedLate} Completed Late · ${hoveredRow.open} Open · ${hoveredRow.overdue} Overdue`
-                        : "Hover over any user's bars to inspect exact counts"}
                 </div>
             </div>
         </div>

@@ -797,7 +797,7 @@ export const API = {
   savePermissions: async (userId, perms) => {
     const numericId = Number(userId);
     const validSlugs = [
-      "dashboard", "my_tasks", "assigned_by_me", "task_board", "calendar",
+      "dashboard", "my_tasks", "assigned_by_me", "task_board", "calendar", "chat",
       "all_tasks", "team_tasks", "members", "projects", "sales_pipeline",
       "reports", "password_reset_request", "audit_log", "recycle_bin",
       "notifications", "settings"

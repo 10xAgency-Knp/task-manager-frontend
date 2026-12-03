@@ -1,0 +1,1048 @@
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import { appStore } from "../store/appStore.js";
+import { usePageHeader } from "../hooks/useHead.js";
+import { useChat } from "../hooks/useChat.js";
+import { chatApi } from "../services/chatApi.js";
+import { getActiveUsers } from "../utils/helpers.js";
+import { showErrorToast, showToast } from "../store/appStore.js";
+import { Icon } from "../components/Icon.jsx";
+
+function formatDayLabel(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const now = new Date();
+  const todayStr = now.toDateString();
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  if (d.toDateString() === todayStr) return "Today";
+  if (d.toDateString() === yest.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function Messages() {
+  usePageHeader("Messages", "Real-time workspace chat");
+  const currentUser = appStore.currentUser;
+  const {
+    conversations,
+    setConversations,
+    activeId,
+    setActiveId,
+    messages,
+    loadingConvs,
+    loadingMsgs,
+    typingUsers,
+    onlineUserIds,
+    sendMessage,
+    editMessage,
+    togglePin,
+    reactToMessage,
+    deleteMessage,
+    emitTyping
+  } = useChat(currentUser);
+
+  const [search, setSearch] = useState("");
+  const [threadSearch, setThreadSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [draft, setDraft] = useState("");
+  const [attachment, setAttachment] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
+  const [editingMsg, setEditingMsg] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [pinIndex, setPinIndex] = useState(0);
+  const [openMenuMsgId, setOpenMenuMsgId] = useState(null);
+  const [openReactMsgId, setOpenReactMsgId] = useState(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
+
+  useEffect(() => {
+    if (!openMenuMsgId && !openReactMsgId) return;
+    const handleOutside = e => {
+      if (openMenuMsgId && !e.target.closest?.(".chat-msg-actions") && !e.target.closest?.(".chat-msg-more")) {
+        setOpenMenuMsgId(null);
+      }
+      if (openReactMsgId && !e.target.closest?.(".chat-react-wrap")) {
+        setOpenReactMsgId(null);
+      }
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    return () => document.removeEventListener("pointerdown", handleOutside);
+  }, [openMenuMsgId, openReactMsgId]);
+
+  const focusMessage = msgId => {
+    const el = document.getElementById(`msg-${msgId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedMsgId(msgId);
+      setTimeout(() => setHighlightedMsgId(null), 1500);
+    }
+  };
+  const [showNewModal, setShowNewModal] = useState(false);
+  const [newTab, setNewTab] = useState("direct");
+  const [groupName, setGroupName] = useState("");
+  const [selectedMembers, setSelectedMembers] = useState([]);
+  const [showInfo, setShowInfo] = useState(false);
+  const [infoTab, setInfoTab] = useState("details");
+  const [chatUsers, setChatUsers] = useState([]);
+  const [addMemberId, setAddMemberId] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState(null);
+  const [mentionedUsers, setMentionedUsers] = useState([]);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
+  const bottomRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const recordChunksRef = useRef([]);
+  const recordTimerRef = useRef(null);
+  const recordCancelledRef = useRef(false);
+
+  useEffect(() => {
+    chatApi.listUsers().then(setChatUsers).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, activeId]);
+
+  const activeConv = useMemo(
+    () => conversations.find(c => c.id === activeId) || null,
+    [conversations, activeId]
+  );
+
+  const getConvTitle = conv => {
+    if (!conv) return "";
+    if (conv.type === "group") return conv.name || "Group Chat";
+    const other = (conv.participants || []).find(p => Number(p.id) !== Number(currentUser?.id));
+    return other?.name || "Direct Chat";
+  };
+
+  const getOtherParticipant = conv => {
+    if (!conv || conv.type !== "direct") return null;
+    return (conv.participants || []).find(p => Number(p.id) !== Number(currentUser?.id)) || null;
+  };
+
+  const filteredConvs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return conversations.filter(c => {
+      if (filter === "unread" && !(c.unread_count > 0)) return false;
+      if (filter === "group" && c.type !== "group") return false;
+      if (filter === "direct" && c.type !== "direct") return false;
+      if (q && !getConvTitle(c).toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [conversations, filter, search, currentUser?.id]);
+
+  const handleSend = async e => {
+    e.preventDefault();
+    if (editingMsg) {
+      if (!draft.trim()) return;
+      const text = draft;
+      const targetId = editingMsg.id;
+      setDraft("");
+      setEditingMsg(null);
+      await editMessage(targetId, text);
+      return;
+    }
+    if (!draft.trim() && !attachment) return;
+    const text = draft;
+    const file = attachment;
+    const quote = replyTo;
+    const mentionIds = mentionedUsers
+      .filter(u => text.includes(`@${u.name}`))
+      .map(u => u.id);
+    setDraft("");
+    setAttachment(null);
+    setReplyTo(null);
+    setMentionQuery(null);
+    setMentionedUsers([]);
+    await sendMessage(text, file, quote, mentionIds);
+  };
+
+  const getAttachmentName = url => {
+    if (!url) return "attachment";
+    const base = url.split("/").pop().split("?")[0] || "attachment";
+    return decodeURIComponent(base).replace(/^\d+_/, "");
+  };
+
+  const isAudioFile = url => /\.(webm|ogg|mp3|wav|m4a)(\?.*)?$/i.test(url || "");
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      recordChunksRef.current = [];
+      recordCancelledRef.current = false;
+      recorder.ondataavailable = e => {
+        if (e.data?.size > 0) recordChunksRef.current.push(e.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        clearInterval(recordTimerRef.current);
+        setIsRecording(false);
+        setRecordingSec(0);
+        if (recordCancelledRef.current || !recordChunksRef.current.length) return;
+        const blob = new Blob(recordChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const file = new File([blob], `voice_note_${Date.now()}.webm`, { type: blob.type });
+        await sendMessage("", file, replyTo, []);
+        setReplyTo(null);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+      setRecordingSec(0);
+      recordTimerRef.current = setInterval(() => setRecordingSec(s => s + 1), 1000);
+    } catch {
+      showToast("Microphone access denied or unavailable", "err");
+    }
+  };
+
+  const stopRecording = (cancel = false) => {
+    recordCancelledRef.current = cancel;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  const handleStartDirect = async userId => {
+    try {
+      const conv = await chatApi.startDirect(userId);
+      setConversations(prev => (prev.some(c => c.id === conv.id) ? prev : [conv, ...prev]));
+      setActiveId(conv.id);
+      setShowNewModal(false);
+    } catch (err) {
+      showErrorToast(err);
+    }
+  };
+
+  const handleCreateGroup = async e => {
+    e.preventDefault();
+    if (!groupName.trim() || !selectedMembers.length) {
+      showToast("Enter a group name and select at least one member", "err");
+      return;
+    }
+    try {
+      const conv = await chatApi.createGroup({ name: groupName.trim(), member_ids: selectedMembers });
+      setConversations(prev => [conv, ...prev]);
+      setActiveId(conv.id);
+      setGroupName("");
+      setSelectedMembers([]);
+      setShowNewModal(false);
+    } catch (err) {
+      showErrorToast(err);
+    }
+  };
+
+  const typingNames = Object.values(typingUsers);
+  const typingText = typingNames.length === 1
+    ? `${typingNames[0]} is typing...`
+    : typingNames.length > 1
+    ? `${typingNames.slice(0, 2).join(" and ")} are typing...`
+    : "";
+
+  const otherPeer = getOtherParticipant(activeConv);
+  const teammates = chatUsers.length
+    ? chatUsers
+    : getActiveUsers().filter(u => Number(u.id) !== Number(currentUser?.id));
+
+  const isGroupAdmin =
+    activeConv?.type === "group" &&
+    (Number(activeConv.created_by) === Number(currentUser?.id) ||
+      (activeConv.participants || []).some(
+        p => Number(p.id) === Number(currentUser?.id) && p.role === "admin"
+      ));
+
+  const handleUpdateMember = async (action, userId) => {
+    if (!activeConv || !userId) return;
+    try {
+      const updatedParticipants = await chatApi.updateParticipants(activeConv.id, {
+        action,
+        user_id: Number(userId)
+      });
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === activeConv.id ? { ...c, participants: updatedParticipants } : c
+        )
+      );
+      if (action === "add") setAddMemberId("");
+      showToast(action === "add" ? "Member added to group" : "Member removed from group");
+    } catch (err) {
+      showErrorToast(err);
+    }
+  };
+
+  return (
+    <div className={`card chat-shell${activeConv ? " has-active" : ""}`}>
+      {/* Left Pane: Conversations */}
+      <div className="chat-list-pane" style={{ background: "var(--surface2)" }}>
+        <div style={{ padding: 14, borderBottom: "1px solid var(--border)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>Messages</div>
+              <div className="muted" style={{ fontSize: 11.5 }}>Workspace communication</div>
+            </div>
+            <button className="btn btn-primary btn-sm" onClick={() => setShowNewModal(true)} title="New Chat / Group">+</button>
+          </div>
+          <input
+            className="i"
+            placeholder="Search chats, people..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{ fontSize: 12.5, padding: "7px 10px" }}
+          />
+          <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+            {[["all", "All"], ["unread", "Unread"], ["group", "Groups"], ["direct", "Direct"]].map(([k, lbl]) => (
+              <button
+                key={k}
+                className="pill clickable"
+                style={{
+                  borderRadius: 9999,
+                  padding: "4px 11px",
+                  ...(filter === k ? { background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" } : {})
+                }}
+                onClick={() => setFilter(k)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ flex: 1, overflowY: "auto", padding: 8 }}>
+          {loadingConvs ? (
+            <div className="muted" style={{ padding: 16, fontSize: 12.5 }}>Loading conversations...</div>
+          ) : !filteredConvs.length ? (
+            <div className="muted" style={{ padding: 16, fontSize: 12.5 }}>No conversations yet. Click + to start.</div>
+          ) : (
+            filteredConvs.map(c => {
+              const title = getConvTitle(c);
+              const isActive = c.id === activeId;
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => setActiveId(c.id)}
+                  className="clickable"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "10px 10px",
+                    borderRadius: 10,
+                    background: isActive ? "var(--navySoft)" : "transparent",
+                    marginBottom: 4
+                  }}
+                >
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: c.type === "group" ? "var(--green)" : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
+                    {title.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 650, fontSize: 13 }} className="ellipsis">{title}</div>
+                    <div className="muted ellipsis" style={{ fontSize: 11.5 }}>
+                      {c.latest_message?.body || (c.latest_message?.attachment_path ? "📎 Attachment" : "No messages yet")}
+                    </div>
+                  </div>
+                  {c.unread_count > 0 ? (
+                    <span className="badge b-navy" style={{ fontSize: 10.5 }}>{c.unread_count}</span>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Center Pane: Active Thread */}
+      <div className="chat-thread-pane" style={{ position: "relative" }}>
+        {activeConv ? (
+          <>
+            <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1 }}>
+                <button className="btn btn-ghost btn-sm chat-back-btn" style={{ flexShrink: 0 }} onClick={() => setActiveId(null)}>←</button>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div className="ellipsis" style={{ fontWeight: 700, fontSize: 14.5 }}>{getConvTitle(activeConv)}</div>
+                  <div className="muted ellipsis" style={{ fontSize: 11.5 }}>
+                    {activeConv.type === "group"
+                      ? `${activeConv.participants?.length || 0} members`
+                      : otherPeer?.online ? "Online" : "Offline"}
+                  </div>
+                </div>
+              </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
+                <input
+                  className="i chat-thread-search-inline"
+                  placeholder="Search in chat..."
+                  value={threadSearch}
+                  onChange={e => setThreadSearch(e.target.value)}
+                  style={{ width: 150, fontSize: 12, padding: "5px 9px" }}
+                />
+                <button
+                  type="button"
+                  className="icon-sq chat-thread-search-btn"
+                  title="Search in chat"
+                  aria-label="Search in chat"
+                  onClick={() => setShowMobileSearch(true)}
+                >
+                  <Icon name="search" />
+                </button>
+                <button
+                  className="icon-sq"
+                  title="Conversation Info"
+                  aria-label="Conversation Info"
+                  style={showInfo ? { background: "var(--navySoft)", color: "var(--navy)", borderColor: "#c2d2f2" } : undefined}
+                  onClick={() => setShowInfo(s => !s)}
+                >
+                  <Icon name="info" />
+                </button>
+                <button
+                  className="icon-sq"
+                  title="Close chat"
+                  aria-label="Close chat"
+                  onClick={() => {
+                    setActiveId(null);
+                    setShowInfo(false);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {(() => {
+              const pinned = messages.filter(m => m.is_pinned && m.body !== "This message was deleted");
+              if (!pinned.length) return null;
+              const safeIdx = Math.min(pinIndex, pinned.length - 1);
+              const activePin = pinned[safeIdx];
+              return (
+                <div style={{ padding: "7px 14px", background: "var(--navySoft)", borderBottom: "1px solid #c2d2f2", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12 }}>
+                  <div
+                    className="ellipsis clickable"
+                    onClick={() => focusMessage(activePin.id)}
+                    title="Jump to pinned message"
+                    style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1 }}
+                  >
+                    <span className="chat-pin-ico" style={{ color: "var(--navy)", display: "inline-flex", alignItems: "center", flexShrink: 0 }}><Icon name="pin" /></span>
+                    <b style={{ color: "var(--navy)", flexShrink: 0 }}>Pinned ({safeIdx + 1}/{pinned.length}):</b>
+                    <span className="ellipsis">{activePin.body || "Attachment"}</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                    {pinned.length > 1 ? (
+                      <>
+                        <button type="button" className="icon-sq" style={{ width: 24, height: 24, borderRadius: 6, fontSize: 13 }} title="Previous pinned" onClick={() => setPinIndex(i => (i - 1 + pinned.length) % pinned.length)}>‹</button>
+                        <button type="button" className="icon-sq" style={{ width: 24, height: 24, borderRadius: 6, fontSize: 13 }} title="Next pinned" onClick={() => setPinIndex(i => (i + 1) % pinned.length)}>›</button>
+                      </>
+                    ) : null}
+                    <button type="button" className="icon-sq chat-pin-ico" style={{ width: 24, height: 24, borderRadius: 6 }} title="Unpin" aria-label="Unpin" onClick={() => togglePin(activePin.id)}><Icon name="unpin" /></button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div style={{ flex: 1, overflowY: "auto", padding: 16, background: "var(--surface2)", display: "flex", flexDirection: "column", gap: 12 }}>
+              {loadingMsgs ? (
+                <div className="muted" style={{ fontSize: 12.5 }}>Loading messages...</div>
+              ) : (
+                (threadSearch.trim()
+                  ? messages.filter(m => (m.body || "").toLowerCase().includes(threadSearch.trim().toLowerCase()))
+                  : messages
+                ).map((m, idx, arr) => {
+                  const isMe = Number(m.sender_id) === Number(currentUser?.id);
+                  const dayKey = m.created_at ? new Date(m.created_at).toDateString() : "";
+                  const prevDayKey = idx > 0 && arr[idx - 1]?.created_at
+                    ? new Date(arr[idx - 1].created_at).toDateString()
+                    : "";
+                  const showDaySep = dayKey && dayKey !== prevDayKey;
+                  const timeLabel = m.created_at
+                    ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                    : "";
+                  const msgTime = m.created_at ? Date.parse(m.created_at) : 0;
+                  const isSeen = isMe && msgTime > 0 && (activeConv.participants || []).some(
+                    p => Number(p.id) !== Number(currentUser?.id) && p.last_read_at && Date.parse(p.last_read_at) >= msgTime
+                  );
+                  const isImage = m.attachment_url && /\.(png|jpe?g|gif|webp)$/i.test(m.attachment_url);
+                  return (
+                    <React.Fragment key={m.id}>
+                      {showDaySep ? (
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "8px 0" }}>
+                          <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+                          <span className="pill" style={{ borderRadius: 9999, fontSize: 10.5, fontWeight: 600, color: "var(--muted)" }}>
+                            {formatDayLabel(m.created_at)}
+                          </span>
+                          <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+                        </div>
+                      ) : null}
+                      <div
+                        id={`msg-${m.id}`}
+                        className={`chat-msg-row${highlightedMsgId === m.id ? " chat-msg-highlight" : ""}`}
+                        style={{ display: "flex", alignItems: "flex-start", gap: 8, flexDirection: isMe ? "row-reverse" : "row", padding: "2px 4px" }}
+                      >
+                        <div
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: "50%",
+                            background: isMe ? "var(--navy)" : "var(--green)",
+                            color: "#fff",
+                            display: "grid",
+                            placeItems: "center",
+                            fontSize: 10,
+                            fontWeight: 700,
+                            flexShrink: 0,
+                            overflow: "hidden"
+                          }}
+                          title={m.sender_name || (isMe ? "You" : "")}
+                        >
+                          {m.sender_avatar ? (
+                            <img src={m.sender_avatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          ) : (
+                            (m.sender_name || "U").slice(0, 2).toUpperCase()
+                          )}
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", alignItems: isMe ? "flex-end" : "flex-start", maxWidth: "78%" }}>
+                          {activeConv.type === "group" && !isMe ? (
+                            <div className="muted" style={{ fontSize: 10.5, fontWeight: 600, marginBottom: 2 }}>{m.sender_name}</div>
+                          ) : null}
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexDirection: isMe ? "row-reverse" : "row", maxWidth: "100%", position: "relative" }}>
+                            <div
+                              style={{
+                                maxWidth: "100%",
+                                padding: "9px 14px",
+                                borderRadius: 18,
+                                fontSize: 13,
+                                overflowWrap: "anywhere",
+                                background: isMe ? "var(--navy)" : "var(--greySoft)",
+                                color: isMe ? "#fff" : "var(--text)"
+                              }}
+                            >
+                          {m.reply_to ? (
+                            <div style={{ fontSize: 11, padding: "4px 8px", marginBottom: 6, borderRadius: 8, background: isMe ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.06)", borderLeft: "3px solid var(--green)" }}>
+                              <div style={{ fontWeight: 700 }}>{m.reply_to.sender_name}</div>
+                              <div className="ellipsis">{m.reply_to.body || "Attachment"}</div>
+                            </div>
+                          ) : null}
+                          {m.attachment_url ? (
+                            isImage ? (
+                              <a href={m.attachment_url} target="_blank" rel="noreferrer" style={{ display: "block", maxWidth: "100%" }}>
+                                <img src={m.attachment_url} alt={getAttachmentName(m.attachment_url)} style={{ maxWidth: "100%", width: 220, height: "auto", borderRadius: 10, display: "block", marginBottom: m.body ? 6 : 0 }} />
+                              </a>
+                            ) : isAudioFile(m.attachment_url) ? (
+                              <div style={{ marginBottom: m.body ? 6 : 0 }}>
+                                <audio controls src={m.attachment_url} style={{ maxWidth: "100%", width: 230, height: 34, display: "block" }} />
+                                <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>{getAttachmentName(m.attachment_url)}</div>
+                              </div>
+                            ) : (
+                              <a href={m.attachment_url} target="_blank" rel="noreferrer" style={{ color: isMe ? "#fff" : "var(--navy)", textDecoration: "underline", display: "block", marginBottom: m.body ? 4 : 0, wordBreak: "break-word" }}>
+                                📎 {getAttachmentName(m.attachment_url)}
+                              </a>
+                            )
+                          ) : null}
+                          {m.body === "This message was deleted" ? (
+                            <span style={{ fontStyle: "italic", opacity: 0.75 }}>This message was deleted</span>
+                          ) : m.body}
+                            </div>
+                            {!m.optimistic && m.body !== "This message was deleted" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="chat-msg-more"
+                                  title="Message actions"
+                                  onClick={() => setOpenMenuMsgId(prev => (prev === m.id ? null : m.id))}
+                                >
+                                  ⋮
+                                </button>
+                                <span
+                                  className={`chat-msg-actions${openMenuMsgId === m.id ? " open" : ""}`}
+                                  style={{
+                                    background: "#fff",
+                                    border: "1px solid var(--border)",
+                                    borderRadius: 9999,
+                                    padding: "2px 8px",
+                                    boxShadow: "0 2px 8px rgba(13,27,52,0.08)",
+                                    flexShrink: 0
+                                  }}
+                                >
+                                <span className="chat-react-wrap" style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+                                  <button type="button" title="React" style={{ background: "none", border: "none", color: "var(--text2)", cursor: "pointer", fontSize: 12, padding: "1px 2px", display: "inline-flex", alignItems: "center" }} onClick={() => setOpenReactMsgId(prev => (prev === m.id ? null : m.id))}>😊</button>
+                                  {openReactMsgId === m.id ? (
+                                    <span style={{ position: "absolute", bottom: "calc(100% + 6px)", left: 0, background: "#fff", border: "1px solid var(--border)", borderRadius: 12, padding: 6, display: "grid", gridTemplateColumns: "repeat(5, 24px)", gap: 4, maxHeight: 148, overflowY: "auto", boxShadow: "var(--shadow2)", zIndex: 30 }}>
+                                      {[
+                                        "👍", "👎", "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
+                                        "😂", "🤣", "😊", "😍", "🥰", "😎", "🤩", "🥳", "😮", "😢",
+                                        "😭", "😡", "🤯", "🤔", "🙄", "👏", "🙌", "🙏", "🤝", "💪",
+                                        "🔥", "✨", "🎉", "🎊", "💯", "✅", "❌", "⭐", "🚀", "💡",
+                                        "👀", "💬", "📌", "📎", "📅", "⏰", "🏆", "🎯", "💼", "☕"
+                                      ].map(em => (
+                                        <button
+                                          key={em}
+                                          type="button"
+                                          style={{ background: "none", border: "none", cursor: "pointer", fontSize: 14, width: 24, height: 24 }}
+                                          onClick={() => {
+                                            reactToMessage(m.id, em);
+                                            setOpenReactMsgId(null);
+                                          }}
+                                        >
+                                          {em}
+                                        </button>
+                                      ))}
+                                    </span>
+                                  ) : null}
+                                </span>
+                                <button type="button" title="Reply" style={{ background: "none", border: "none", color: "var(--text2)", cursor: "pointer", padding: "1px 2px", display: "inline-flex", alignItems: "center" }} onClick={() => setReplyTo(m)}><Icon name="reply" /></button>
+                                <button type="button" title={m.is_pinned ? "Unpin" : "Pin"} style={{ background: "none", border: "none", color: m.is_pinned ? "var(--navy)" : "var(--text2)", cursor: "pointer", padding: "1px 2px", display: "inline-flex", alignItems: "center" }} onClick={() => togglePin(m.id)}><Icon name="pin" /></button>
+                                {isMe ? (
+                                  <>
+                                    <button type="button" title="Edit" style={{ background: "none", border: "none", color: "var(--text2)", cursor: "pointer", padding: "1px 2px", display: "inline-flex", alignItems: "center" }} onClick={() => { setEditingMsg(m); setDraft(m.body || ""); }}><Icon name="edit" /></button>
+                                    <button
+                                    type="button"
+                                    title="Delete"
+                                    style={{ background: "none", border: "none", color: "var(--red)", cursor: "pointer", padding: "1px 2px", display: "inline-flex", alignItems: "center" }}
+                                    onClick={() => setConfirmDeleteId(m.id)}
+                                  >
+                                    <Icon name="del" />
+                                  </button>
+                                  </>
+                                ) : null}
+                              </span>
+                              </>
+                            ) : null}
+                          </div>
+                        <div className="muted" style={{ fontSize: 10, marginTop: 3, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                          {Object.entries(m.reactions || {}).map(([emoji, uids]) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => reactToMessage(m.id, emoji)}
+                              style={{ padding: "1px 6px", borderRadius: 9999, border: "1px solid var(--border)", background: "#fff", fontSize: 10.5, cursor: "pointer" }}
+                            >
+                              {emoji} {Array.isArray(uids) ? uids.length : uids}
+                            </button>
+                          ))}
+                          <span>{timeLabel}{m.edited_at ? " (edited)" : ""}{isMe ? (isSeen ? " ✓✓" : " ✓") : ""}</span>
+                          {m.is_pinned && m.body !== "This message was deleted" ? (
+                            <button
+                              type="button"
+                              className="chat-pin-ico"
+                              title="Pinned — click to unpin"
+                              onClick={() => togglePin(m.id)}
+                              style={{ background: "none", border: "none", color: "var(--navy)", cursor: "pointer", padding: 0, display: "inline-flex", alignItems: "center" }}
+                            >
+                              <Icon name="pin" />
+                            </button>
+                          ) : null}
+                        </div>
+                        </div>
+                      </div>
+                    </React.Fragment>
+                  );
+                })
+              )}
+              {typingText ? <div className="muted" style={{ fontSize: 11.5, fontStyle: "italic" }}>{typingText}</div> : null}
+              <div ref={bottomRef} />
+            </div>
+
+            <div style={{ borderTop: "1px solid var(--border)", background: "#fff" }}>
+              {editingMsg ? (
+                <div style={{ padding: "6px 12px", background: "var(--amberSoft)", borderBottom: "1px solid var(--border2)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5 }}>
+                  <span className="ellipsis">Editing message</span>
+                  <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "1px 6px" }} onClick={() => { setEditingMsg(null); setDraft(""); }}>✕</button>
+                </div>
+              ) : null}
+              {replyTo ? (
+                <div style={{ padding: "6px 12px", background: "var(--surface2)", borderBottom: "1px solid var(--border2)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5 }}>
+                  <span className="ellipsis">Replying to <b>{replyTo.sender_name}</b>: {replyTo.body || "Attachment"}</span>
+                  <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "1px 6px" }} onClick={() => setReplyTo(null)}>✕</button>
+                </div>
+              ) : null}
+              {attachment ? (
+                <div style={{ padding: "6px 12px", background: "var(--surface2)", borderBottom: "1px solid var(--border2)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5 }}>
+                  <span className="ellipsis">📎 {attachment.name}</span>
+                  <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "1px 6px" }} onClick={() => setAttachment(null)}>✕</button>
+                </div>
+              ) : null}
+              <div
+                style={{ position: "relative" }}
+                onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={e => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  const f = e.dataTransfer?.files?.[0];
+                  if (f) setAttachment(f);
+                }}
+              >
+                {isDragging ? (
+                  <div style={{ position: "absolute", inset: 0, background: "rgba(33,59,106,0.12)", border: "2px dashed var(--navy)", borderRadius: 10, display: "grid", placeItems: "center", fontWeight: 700, color: "var(--navy)", zIndex: 25, pointerEvents: "none" }}>
+                    Drop file to attach
+                  </div>
+                ) : null}
+                {mentionQuery !== null ? (() => {
+                  const candidates = (activeConv?.participants || []).filter(
+                    p => Number(p.id) !== Number(currentUser?.id) && p.name.toLowerCase().includes(mentionQuery.toLowerCase())
+                  );
+                  if (!candidates.length) return null;
+                  return (
+                    <div className="card" style={{ position: "absolute", bottom: "calc(100% + 4px)", left: 12, right: 12, maxWidth: 280, maxHeight: 180, overflowY: "auto", padding: 6, zIndex: 30, boxShadow: "var(--shadow2)" }}>
+                      {candidates.map(p => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ width: "100%", justifyContent: "flex-start", gap: 8, padding: "6px 8px" }}
+                          onClick={() => {
+                            setDraft(prev => prev.replace(/@([^\s@]*)$/, `@${p.name} `));
+                            setMentionedUsers(prev => (prev.some(u => u.id === p.id) ? prev : [...prev, { id: p.id, name: p.name }]));
+                            setMentionQuery(null);
+                          }}
+                        >
+                          <span style={{ fontWeight: 650 }}>{p.name}</span>
+                          {p.role ? <span className="muted" style={{ fontSize: 11 }}>{p.role}</span> : null}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })() : null}
+                <form onSubmit={handleSend} style={{ padding: 12, display: "flex", gap: 8, alignItems: "center" }}>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+                    style={{ display: "none" }}
+                    onChange={e => setAttachment(e.target.files?.[0] || null)}
+                  />
+                  <button type="button" className="icon-sq" title="Attach file" aria-label="Attach file" onClick={() => fileInputRef.current?.click()}>
+                    <Icon name="attach" />
+                  </button>
+                  {isRecording ? (
+                    <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", borderRadius: 10, background: "var(--redSoft, #fde8e8)", color: "var(--red)" }}>
+                      <span style={{ fontWeight: 700, fontSize: 12.5 }}>● Recording {Math.floor(recordingSec / 60)}:{String(recordingSec % 60).padStart(2, "0")}</span>
+                      <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: "auto", padding: "2px 8px" }} onClick={() => stopRecording(true)}>Cancel</button>
+                      <button type="button" className="btn btn-primary btn-sm" style={{ padding: "2px 10px" }} onClick={() => stopRecording(false)}>Send Voice</button>
+                    </div>
+                  ) : (
+                    <>
+                      <button type="button" className="icon-sq" title="Record voice note" aria-label="Record voice note" onClick={startRecording}>
+                        🎙️
+                      </button>
+                      <input
+                        className="i"
+                        placeholder="Write a message... (Type @ to mention, or paste/drop a file)"
+                        value={draft}
+                        onPaste={e => {
+                          const item = Array.from(e.clipboardData?.items || []).find(i => i.kind === "file");
+                          if (item) {
+                            const f = item.getAsFile();
+                            if (f) {
+                              e.preventDefault();
+                              setAttachment(f);
+                            }
+                          }
+                        }}
+                        onChange={e => {
+                          const val = e.target.value;
+                          setDraft(val);
+                          const m = val.match(/@([^\s@]*)$/);
+                          setMentionQuery(m ? m[1] : null);
+                          emitTyping();
+                        }}
+                      />
+                      <button className="btn btn-primary" type="submit">Send</button>
+                    </>
+                  )}
+                </form>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div style={{ flex: 1, display: "grid", placeItems: "center" }} className="muted">
+            Select a conversation or click + to start chatting
+          </div>
+        )}
+        {showMobileSearch ? (
+          <div style={{ position: "absolute", inset: 0, background: "rgba(13,27,52,0.35)", backdropFilter: "blur(2px)", display: "grid", placeItems: "start center", zIndex: 30, padding: 16, paddingTop: 24 }}>
+            <div className="card" style={{ maxWidth: 340, width: "100%", padding: 16, boxShadow: "var(--shadow2)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Search in chat</div>
+                <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "2px 7px" }} onClick={() => setShowMobileSearch(false)}>✕</button>
+              </div>
+              <input
+                className="i"
+                autoFocus
+                placeholder="Type to filter messages..."
+                value={threadSearch}
+                onChange={e => setThreadSearch(e.target.value)}
+              />
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 12 }}>
+                {threadSearch ? (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setThreadSearch("")}>Clear</button>
+                ) : null}
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowMobileSearch(false)}>Done</button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+        {confirmDeleteId ? (
+          <div style={{ position: "absolute", inset: 0, background: "rgba(13,27,52,0.35)", backdropFilter: "blur(2px)", display: "grid", placeItems: "center", zIndex: 30, padding: 16 }}>
+            <div className="card" style={{ maxWidth: 320, width: "100%", padding: 18, boxShadow: "var(--shadow2)" }}>
+              <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 6 }}>Delete message?</div>
+              <div className="muted" style={{ fontSize: 12.5, marginBottom: 16 }}>Are you sure you want to delete this message?</div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDeleteId(null)}>Cancel</button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => {
+                    const id = confirmDeleteId;
+                    setConfirmDeleteId(null);
+                    deleteMessage(id);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Right Pane: Details */}
+      {showInfo && activeConv ? (
+        <div className="chat-info-pane">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <div style={{ fontWeight: 700, fontSize: 13.5 }}>Conversation details</div>
+            <button
+              className="btn btn-ghost btn-sm"
+              style={{ padding: "2px 7px" }}
+              title="Close details"
+              aria-label="Close details"
+              onClick={() => setShowInfo(false)}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: "8px 0 14px", borderBottom: "1px solid var(--border)", marginBottom: 12 }}>
+            <div style={{ width: 54, height: 54, borderRadius: 16, background: activeConv.type === "group" ? "var(--green)" : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 18 }}>
+              {getConvTitle(activeConv).slice(0, 2).toUpperCase()}
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 14, marginTop: 8 }}>{getConvTitle(activeConv)}</div>
+            {otherPeer?.designation ? (
+              <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>{otherPeer.designation}</div>
+            ) : null}
+            <span
+              className="pill"
+              style={{
+                marginTop: 6,
+                borderRadius: 9999,
+                fontSize: 10.5,
+                fontWeight: 650,
+                background: activeConv.type === "direct" && otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "var(--greenSoft)" : "var(--surface2)",
+                color: activeConv.type === "direct" && otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "#3d7a24" : "var(--muted)"
+              }}
+            >
+              {activeConv.type === "group" ? "Group Chat" : (otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "● Online" : "Offline")}
+            </span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4, marginBottom: 12, background: "var(--surface2)", padding: 4, borderRadius: 10 }}>
+            {[
+              ["details", "Details"],
+              ["media", "Media"],
+              ["files", "Files"],
+              ["links", "Links"],
+            ].map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  padding: "5px 4px",
+                  fontSize: 11.5,
+                  borderRadius: 7,
+                  background: infoTab === k ? "#fff" : "transparent",
+                  color: infoTab === k ? "var(--navy)" : "var(--text2)",
+                  fontWeight: infoTab === k ? 700 : 500,
+                  boxShadow: infoTab === k ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                }}
+                onClick={() => setInfoTab(k)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+          {infoTab === "media" ? (() => {
+            const mediaMsgs = messages.filter(m => m.attachment_url && /\.(png|jpe?g|gif|webp|mp4|webm)(\?.*)?$/i.test(m.attachment_url) && !isAudioFile(m.attachment_url));
+            return mediaMsgs.length ? (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
+                {mediaMsgs.map(m => (
+                  <a key={m.id} href={m.attachment_url} target="_blank" rel="noreferrer" style={{ display: "block", borderRadius: 8, overflow: "hidden", border: "1px solid var(--border2)" }}>
+                    <img src={m.attachment_url} alt={getAttachmentName(m.attachment_url)} style={{ width: "100%", height: 90, objectFit: "cover", display: "block" }} />
+                  </a>
+                ))}
+              </div>
+            ) : <div className="muted" style={{ fontSize: 12, textAlign: "center", padding: "16px 0" }}>No shared media yet</div>;
+          })() : infoTab === "files" ? (() => {
+            const fileMsgs = messages.filter(m => m.attachment_url && !/\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(m.attachment_url));
+            return fileMsgs.length ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {fileMsgs.map(m => (
+                  <a key={m.id} href={m.attachment_url} target="_blank" rel="noreferrer" style={{ fontSize: 12, padding: "8px 10px", borderRadius: 8, background: "var(--surface2)", border: "1px solid var(--border2)", color: "var(--navy)", textDecoration: "none", display: "flex", alignItems: "center", gap: 6, wordBreak: "break-word" }}>
+                    <span>{isAudioFile(m.attachment_url) ? "🎙️" : "📎"}</span>
+                    <span className="ellipsis">{getAttachmentName(m.attachment_url)}</span>
+                  </a>
+                ))}
+              </div>
+            ) : <div className="muted" style={{ fontSize: 12, textAlign: "center", padding: "16px 0" }}>No shared files yet</div>;
+          })() : infoTab === "links" ? (() => {
+            const linkItems = [];
+            messages.forEach(m => {
+              const matches = (m.body || "").match(/https?:\/\/[^\s]+/gi);
+              if (matches) matches.forEach(url => linkItems.push({ id: `${m.id}-${url}`, url, sender: m.sender_name }));
+            });
+            return linkItems.length ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {linkItems.map(item => (
+                  <a key={item.id} href={item.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, padding: "8px 10px", borderRadius: 8, background: "var(--surface2)", border: "1px solid var(--border2)", color: "var(--navy)", textDecoration: "underline", wordBreak: "break-all" }}>
+                    {item.url}
+                  </a>
+                ))}
+              </div>
+            ) : <div className="muted" style={{ fontSize: 12, textAlign: "center", padding: "16px 0" }}>No shared links yet</div>;
+          })() : (
+          <>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14, textAlign: "center" }}>
+            <div style={{ padding: 8, borderRadius: 10, background: "var(--surface2)", border: "1px solid var(--border2)" }}>
+              <div className="muted" style={{ fontSize: 10 }}>Type</div>
+              <b style={{ fontSize: 12, textTransform: "capitalize" }}>{activeConv.type}</b>
+            </div>
+            <div style={{ padding: 8, borderRadius: 10, background: "var(--surface2)", border: "1px solid var(--border2)" }}>
+              <div className="muted" style={{ fontSize: 10 }}>Members</div>
+              <b style={{ fontSize: 12 }}>{activeConv.participants?.length || 0}</b>
+            </div>
+          </div>
+          <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 8 }}>Participants</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {(activeConv.participants || []).map(p => (
+              <div key={p.id} style={{ fontSize: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                <span className="ellipsis">{p.name}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                  <span className="muted">{p.role}</span>
+                  {isGroupAdmin && Number(p.id) !== Number(currentUser?.id) ? (
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      style={{ padding: "2px 6px", fontSize: 11, color: "var(--red)" }}
+                      title="Remove member"
+                      onClick={() => handleUpdateMember("remove", p.id)}
+                    >
+                      ✕
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+          {isGroupAdmin ? (
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+              <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>Add member</div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <select
+                  className="i"
+                  style={{ fontSize: 12, padding: "5px 8px" }}
+                  value={addMemberId}
+                  onChange={e => setAddMemberId(e.target.value)}
+                >
+                  <option value="">Select user...</option>
+                  {teammates
+                    .filter(u => !(activeConv.participants || []).some(p => Number(p.id) === Number(u.id)))
+                    .map(u => (
+                      <option key={u.id} value={u.id}>{u.name}</option>
+                    ))}
+                </select>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={!addMemberId}
+                  onClick={() => handleUpdateMember("add", addMemberId)}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          ) : null}
+          </>
+          )}
+        </div>
+      ) : null}
+
+      {/* New Chat / Group Modal */}
+      {showNewModal ? (
+        <div className="overlay show stack2">
+          <div className="modal" style={{ maxWidth: 440, borderRadius: 16, padding: 0, overflow: "hidden" }}>
+            <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>New Conversation</h3>
+                <div className="muted" style={{ fontSize: 11.5 }}>Start a 1-on-1 chat or create a team group</div>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => setShowNewModal(false)}>✕</button>
+            </div>
+            <div style={{ padding: 18 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, padding: 4, borderRadius: 10, background: "var(--bg)", border: "1px solid var(--border)", marginBottom: 14 }}>
+                <button
+                  className="btn btn-sm"
+                  style={newTab === "direct" ? { background: "var(--navy)", color: "#fff", border: "none" } : { background: "transparent", color: "var(--text2)", border: "none" }}
+                  onClick={() => setNewTab("direct")}
+                >
+                  Direct Chat
+                </button>
+                <button
+                  className="btn btn-sm"
+                  style={newTab === "group" ? { background: "var(--navy)", color: "#fff", border: "none" } : { background: "transparent", color: "var(--text2)", border: "none" }}
+                  onClick={() => setNewTab("group")}
+                >
+                  Group Chat
+                </button>
+              </div>
+              {newTab === "direct" ? (
+                <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+                  {teammates.map(u => (
+                    <div
+                      key={u.id}
+                      className="clickable"
+                      onClick={() => handleStartDirect(u.id)}
+                      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border2)" }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <div style={{ width: 32, height: 32, borderRadius: 8, background: "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontSize: 11, fontWeight: 700 }}>
+                          {(u.name || "U").slice(0, 2).toUpperCase()}
+                        </div>
+                        <span style={{ fontSize: 13, fontWeight: 600 }}>{u.name}</span>
+                      </div>
+                      <span style={{ fontSize: 11.5, fontWeight: 650, color: "var(--navy)" }}>Message →</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <form onSubmit={handleCreateGroup} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <input className="i" placeholder="Group name..." value={groupName} onChange={e => setGroupName(e.target.value)} />
+                  <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 10, padding: 8 }}>
+                    {teammates.map(u => (
+                      <label key={u.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "6px 4px", fontSize: 13, cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedMembers.includes(u.id)}
+                          onChange={e =>
+                            setSelectedMembers(prev =>
+                              e.target.checked ? [...prev, u.id] : prev.filter(id => id !== u.id)
+                            )
+                          }
+                        />
+                        {u.name}
+                      </label>
+                    ))}
+                  </div>
+                  <button className="btn btn-primary" type="submit">Create Group</button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -53,6 +53,12 @@ export const VIEWS = {
     sub: "Tasks by due date",
     allow: () => canViewModule("calendar")
   },
+  messages: {
+    label: "Messages",
+    icon: "chat",
+    sub: "1-on-1 & group chat",
+    allow: () => canViewModule("chat")
+  },
   projects: {
     label: "Projects",
     icon: "proj",
@@ -141,7 +147,7 @@ export function getFirstAllowedView() {
  * Navigation Menu Sidebar Groups
  */
 export const NAV_GROUPS = [
-  { label: "Workspace", items: ["dashboard", "mytasks", "byme", "board", "calendar"] },
+  { label: "Workspace", items: ["dashboard", "mytasks", "byme", "board", "calendar", "messages"] },
   { label: "Team", items: ["alltasks", "teamtasks", "members"] },
   { label: "Business", items: ["projects", "deals", "reports"] },
   { label: "Admin", items: ["pwresets", "permissions", "recycle"] },

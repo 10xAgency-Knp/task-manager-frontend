@@ -30,23 +30,37 @@ export function ErrorFrame({
     ? isStandalone
     : (!inShell && !store?.currentUser);
 
-  const defaultPrimary = {
-    label: "Go to Dashboard",
-    icon: "dash",
-    onClick: () => navigateToView("dashboard")
-  };
+  const isLoggedIn = Boolean(store?.currentUser);
 
-  const defaultSecondary = {
-    label: "View My Tasks",
-    icon: "mytask",
-    onClick: () => navigateToView("mytasks")
-  };
+  const defaultPrimary = isLoggedIn
+    ? {
+        label: "Go to Dashboard",
+        icon: "dash",
+        onClick: () => navigateToView("dashboard")
+      }
+    : {
+        label: "Go to Login",
+        icon: "user",
+        onClick: () => {
+          window.location.href = "/";
+        }
+      };
 
-  const defaultGhost = {
-    label: "Go Back",
-    icon: "back",
-    onClick: () => navBack()
-  };
+  const defaultSecondary = isLoggedIn
+    ? {
+        label: "View My Tasks",
+        icon: "mytask",
+        onClick: () => navigateToView("mytasks")
+      }
+    : null;
+
+  const defaultGhost = isLoggedIn
+    ? {
+        label: "Go Back",
+        icon: "back",
+        onClick: () => navBack()
+      }
+    : null;
 
   const primary = primaryAction === null ? null : (primaryAction || defaultPrimary);
   const secondary = secondaryAction === null ? null : (secondaryAction || defaultSecondary);

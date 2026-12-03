@@ -75,7 +75,8 @@ export async function pushInit() {
   try {
     if ("serviceWorker" in navigator) {
       try {
-        PUSH.reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+        const swUrl = `${import.meta.env.BASE_URL || "/"}sw.js`;
+        PUSH.reg = await navigator.serviceWorker.register(swUrl, { updateViaCache: "none" });
       } catch (swErr) {
         console.warn("ServiceWorker registration skipped or failed:", swErr);
       }

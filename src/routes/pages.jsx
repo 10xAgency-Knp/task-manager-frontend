@@ -10,6 +10,7 @@ import { VIEWS, isViewAllowed } from "./navigation.js";
 import { useAppStore } from "../store/appStore.js";
 import { Dashboard } from "../pages/Dashboard.jsx";
 import { TaskList, Board, Calendar, TeamWorkload } from "../pages/Tasks.jsx";
+import { Messages } from "../pages/Messages.jsx";
 import { Projects, Deals } from "../pages/Projects.jsx";
 import { Members, Reports, Settings } from "../pages/People.jsx";
 import { Notifications } from "../pages/Notifications.jsx";
@@ -32,6 +33,7 @@ const VIEW_PAGE_COMPONENTS = {
   teamtasks: TeamWorkload,
   board: Board,
   calendar: Calendar,
+  messages: Messages,
   projects: Projects,
   deals: Deals,
   reports: Reports,

@@ -87,6 +87,7 @@ const MODULE_ICON_MAP = {
     assigned_by_me: "out",
     task_board: "board",
     calendar: "cal",
+    chat: "chat",
     all_tasks: "list",
     team_tasks: "team",
     members: "team",
