@@ -46,7 +46,7 @@ const STANDARD_DEPARTMENTS = [
   "Business Development Associate",
   "Performance Marketing",
   "SEO",
-  "SSM",
+  "SMM",
   "Development",
   "E commerce",
   "Accounts",
