@@ -548,8 +548,13 @@ export function Messages() {
                     marginBottom: 4
                   }}
                 >
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: c.type === "group" ? "var(--green)" : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
-                    {title.slice(0, 2).toUpperCase()}
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: c.type === "group" ? "var(--green)" : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 12, flexShrink: 0, overflow: "hidden" }}>
+                    {(() => {
+                      const peer = c.type !== "group" ? (c.participants || []).find(p => Number(p.id) !== Number(currentUser?.id)) : null;
+                      return peer?.avatar ? (
+                        <img src={resolveMediaUrl(peer.avatar)} alt={title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : title.slice(0, 2).toUpperCase();
+                    })()}
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontWeight: 650, fontSize: 13 }} className="ellipsis">{title}</div>
@@ -1425,8 +1430,10 @@ export function Messages() {
                       style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 10px", borderRadius: 10, border: "1px solid var(--border2)" }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <div style={{ width: 32, height: 32, borderRadius: 8, background: "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontSize: 11, fontWeight: 700 }}>
-                          {(u.name || "U").slice(0, 2).toUpperCase()}
+                        <div style={{ width: 32, height: 32, borderRadius: 8, background: "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontSize: 11, fontWeight: 700, overflow: "hidden", flexShrink: 0 }}>
+                          {u.avatar ? (
+                            <img src={resolveMediaUrl(u.avatar)} alt={u.name || ""} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          ) : (u.name || "U").slice(0, 2).toUpperCase()}
                         </div>
                         <span style={{ fontSize: 13, fontWeight: 600 }}>{u.name}</span>
                       </div>
