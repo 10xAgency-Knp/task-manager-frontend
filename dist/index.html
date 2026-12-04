@@ -13,11 +13,25 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="10X CRM">
-  <script type="module" crossorigin src="/assets/index-DM1eMcg3.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-CaRMalM2.css">
+  <script type="module" crossorigin src="/assets/index-C94T1o-I.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-3BM8db4V.css">
 </head>
 <body>
-<div id="root"><div class="loader"><div class="spinner"></div><div>Loading 10X Agency CRM...</div></div></div>
+<style>
+  .loader,.loader *{box-sizing:border-box}
+  .loader{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:12px;background:#f8fafc;margin:0}
+  .brand-pill{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#2563eb;background:#eff6ff;padding:4px 10px;border-radius:999px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+  .loader-text{font-size:12.5px;font-weight:500;color:#64748b;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+  .card-stack{position:relative;width:92px;height:44px}
+  .stack-item{position:absolute;left:0;right:0;height:11px;border-radius:6px;background:#eff6ff;border:1px solid #bfdbfe;display:flex;align-items:center;padding:0 6px;gap:4px;opacity:.65;animation:stackFloat 1.8s ease-in-out infinite}
+  .stack-item:nth-child(1){top:2px;animation-delay:0s}
+  .stack-item:nth-child(2){top:16px;animation-delay:.25s}
+  .stack-item:nth-child(3){top:30px;animation-delay:.5s}
+  .stack-dot{width:5px;height:5px;border-radius:50%;background:#2563eb;flex-shrink:0}
+  .stack-line{height:3px;border-radius:999px;background:#93c5fd;flex:1}
+  @keyframes stackFloat{0%,100%{transform:translateX(0);opacity:.65;background:#eff6ff;border-color:#bfdbfe}50%{transform:translateX(5px);opacity:1;background:#dbeafe;border-color:#60a5fa}}
+</style>
+<div id="root"><div class="loader"><div class="brand-pill">10X Agency CRM</div><div class="card-stack"><div class="stack-item"><span class="stack-dot"></span><span class="stack-line"></span></div><div class="stack-item"><span class="stack-dot"></span><span class="stack-line"></span></div><div class="stack-item"><span class="stack-dot"></span><span class="stack-line"></span></div></div><div class="loader-text">Syncing your workspace...</div></div></div>
 <noscript><div style="padding:30px;text-align:center;font-family:sans-serif">Please enable JavaScript to use the CRM.</div></noscript>
 </body>
 </html>

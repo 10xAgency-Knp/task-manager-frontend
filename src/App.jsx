@@ -48,8 +48,13 @@ export default function App() {
   if (store.currentScreen === "boot") {
     activeScreenElement = (
       <div className="loader">
-        <div className="spinner" />
-        <div>Loading 10X Agency CRM...</div>
+        <div className="brand-pill">10X Agency CRM</div>
+        <div className="card-stack">
+          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
+          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
+          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
+        </div>
+        <div className="loader-text">Syncing your workspace...</div>
       </div>
     );
   } else if (store.currentScreen === "app" && store.currentUser) {
@@ -62,14 +67,22 @@ export default function App() {
   } else {
     activeScreenElement = (
       <div className="loader">
-        <div className="spinner" />
-        <div>Loading 10X Agency CRM...</div>
+        <div className="brand-pill">10X Agency CRM</div>
+        <div className="card-stack">
+          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
+          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
+          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
+        </div>
+        <div className="loader-text">Syncing your workspace...</div>
       </div>
     );
   }
 
+  const isBooting = store.currentScreen === "boot" || (!store.currentScreen && !store.currentUser);
+
   return (
     <>
+      {isBooting && <div className="top-progress-bar" />}
       {activeScreenElement}
       <Overlays />
     </>
