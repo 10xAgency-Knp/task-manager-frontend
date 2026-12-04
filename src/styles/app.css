@@ -4181,6 +4181,40 @@ body {
     border-right-color: #0f172a;
 }
 
+/* Audit Log Show/Hide Changes Toggle & Collapse Transition */
+.audit-toggle-link {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent, #2563eb);
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.audit-toggle-link:hover {
+    text-decoration: underline;
+}
+
+.audit-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 220ms ease-out, opacity 180ms ease-out;
+}
+
+.audit-collapse.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.audit-collapse-inner {
+    overflow: hidden;
+}
+
 .pm-box.changed, .pm-inline.changed, .perm-row.changed {
     border: 1px solid #e0a13a;
     background: #fdf3e2

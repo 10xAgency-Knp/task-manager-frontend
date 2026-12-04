@@ -1377,16 +1377,7 @@ export function Audit() {
                                 return (
                                     <tr
                                         key={row.id}
-                                        className={hasDiffValues ? "clickable" : ""}
                                         data-auditrow={row.id}
-                                        onClick={
-                                            hasDiffValues
-                                                ? () => {
-                                                    auditFilters.open[row.id] = !auditFilters.open[row.id];
-                                                    emitStoreChange();
-                                                }
-                                                : undefined
-                                        }
                                     >
                                         <td className="nowrap" title={row.at}>{formatDateTime(row.at)}</td>
                                         <td>
@@ -1409,12 +1400,22 @@ export function Audit() {
                                             {hasDiffValues && (
                                                 <>
                                                     {" "}
-                                                    <span className="muted" style={{fontSize: 11}}>
-                              {isExpanded ? "hide" : "show"} changes
-                            </span>
+                                                    <button
+                                                        type="button"
+                                                        className="audit-toggle-link"
+                                                        onClick={() => {
+                                                            auditFilters.open[row.id] = !auditFilters.open[row.id];
+                                                            emitStoreChange();
+                                                        }}
+                                                    >
+                                                        {isExpanded ? "hide" : "show"} changes
+                                                    </button>
                                                 </>
                                             )}
-                                            {isExpanded && (() => {
+                                            {hasDiffValues && (
+                                                <div className={`audit-collapse${isExpanded ? " open" : ""}`}>
+                                                    <div className="audit-collapse-inner">
+                                                        {(() => {
                                                 const parseObj = (v) => {
                                                     if (v && typeof v === "object") return v;
                                                     if (typeof v === "string") {
@@ -1496,8 +1497,11 @@ export function Audit() {
                                                             <AuditDiffValue value={row.new_value}/>
                                                         </div>
                                                     </div>
-                                                );
-                                            })()}
+                                                        );
+                                                        })()}
+                                                    </div>
+                                                </div>
+                                            )}
                                         </td>
                                     </tr>
                                 );
