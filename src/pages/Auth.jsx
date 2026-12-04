@@ -469,8 +469,13 @@ export function Login() {
           type="button"
           className="link"
           id="toForgot"
-          style={{ fontSize: 12.4 }}
-          onClick={() => setStoreState({ screen: "forgot", authMsg: "", authGood: false })}
+          disabled={lockoutSeconds > 0}
+          title={lockoutSeconds > 0 ? "Please wait for the lockout timer to finish" : undefined}
+          style={{ fontSize: 12.4, ...(lockoutSeconds > 0 ? { opacity: 0.5, cursor: "not-allowed", pointerEvents: "none" } : {}) }}
+          onClick={() => {
+            if (lockoutSeconds > 0) return;
+            setStoreState({ screen: "forgot", authMsg: "", authGood: false });
+          }}
         >
           Forgot password?
         </button>
