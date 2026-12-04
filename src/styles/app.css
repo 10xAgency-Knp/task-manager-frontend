@@ -3997,6 +3997,13 @@ body {
     pointer-events: none;
 }
 
+.pm-table td.pm-cell:last-child .pm-box[data-tooltip]:hover::after,
+.pm-table td.pm-cell:nth-last-child(2) .pm-box[data-tooltip]:hover::after {
+    left: auto;
+    right: -4px;
+    transform: none;
+}
+
 .pm-box.changed, .pm-inline.changed, .perm-row.changed {
     border: 1px solid #e0a13a;
     background: #fdf3e2
