@@ -74,6 +74,10 @@ import {navigateToKpiView} from "./Dashboard.jsx";
    ========================================================================== */
 
 export function Members() {
+    const [searchQuery, setSearchQuery] = useState("");
+    const [roleFilter, setRoleFilter] = useState("all");
+    const [statusFilter, setStatusFilter] = useState("all");
+
     const currentUserId = appStore.currentUser?.id;
     let membersList = getTeamUsers().sort((a, b) =>
         a.id === currentUserId ? -1 : b.id === currentUserId ? 1 : a.name.localeCompare(b.name)
@@ -82,6 +86,23 @@ export function Members() {
     if (!hasPermission("users.view")) {
         membersList = membersList.filter(user => user.id === currentUserId);
     }
+
+    const filteredMembers = membersList.filter(user => {
+        const q = searchQuery.trim().toLowerCase();
+        if (q) {
+            const nameMatch = (user.name || "").toLowerCase().includes(q);
+            const emailMatch = (user.email || "").toLowerCase().includes(q);
+            if (!nameMatch && !emailMatch) return false;
+        }
+        if (roleFilter !== "all") {
+            if ((user.role || "").toLowerCase() !== roleFilter) return false;
+        }
+        if (statusFilter !== "all") {
+            const normalizedStatus = (user.status || "active").toLowerCase().replace(/[\s_-]+/g, "");
+            if (normalizedStatus !== statusFilter) return false;
+        }
+        return true;
+    });
 
     const directoryScopeText = !hasPermission("users.view")
         ? " · your profile"
@@ -95,7 +116,7 @@ export function Members() {
         <>
             <div className="page-head">
         <span className="info">
-          {pluralize(membersList.length, "member")}
+          {pluralize(filteredMembers.length, "member")}
             {directoryScopeText}
         </span>
                 <span className="spacer"/>
@@ -110,8 +131,61 @@ export function Members() {
                 ) : null}
             </div>
 
+            <div className="card" style={{ padding: "10px 12px", marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+                <input
+                    type="text"
+                    className="i"
+                    style={{ flex: "1 1 220px", minWidth: 180 }}
+                    placeholder="Search by name or email..."
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                />
+                <select
+                    className="i"
+                    style={{ width: "auto", minWidth: 140 }}
+                    value={roleFilter}
+                    onChange={e => setRoleFilter(e.target.value)}
+                >
+                    <option value="all">All Roles</option>
+                    <option value="admin">Admin</option>
+                    <option value="manager">Manager</option>
+                    <option value="employee">Employee</option>
+                </select>
+                <select
+                    className="i"
+                    style={{ width: "auto", minWidth: 140 }}
+                    value={statusFilter}
+                    onChange={e => setStatusFilter(e.target.value)}
+                >
+                    <option value="all">All Statuses</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="onleave">On Leave</option>
+                </select>
+                {(searchQuery || roleFilter !== "all" || statusFilter !== "all") && (
+                    <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                            setSearchQuery("");
+                            setRoleFilter("all");
+                            setStatusFilter("all");
+                        }}
+                    >
+                        Clear
+                    </button>
+                )}
+            </div>
+
+            {filteredMembers.length === 0 ? (
+                <EmptyStateBox
+                    iconName="team"
+                    title="No matching members"
+                    subtitle="Try adjusting your name, email, role, or status filter."
+                />
+            ) : (
             <div className="grid-3">
-                {membersList.map(memberUser => {
+                {filteredMembers.map(memberUser => {
                     const workload = getUserWorkloadMetrics(memberUser.id);
                     const contactInfo = [memberUser.phone, memberUser.city].filter(Boolean).join(" · ");
                     const managerUser = memberUser.reportsTo ? getUserById(memberUser.reportsTo) : null;
@@ -209,6 +283,7 @@ export function Members() {
                     );
                 })}
             </div>
+            )}
         </>
     );
 }
