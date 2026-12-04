@@ -698,6 +698,112 @@ function PermissionEditorModal({permissionsData, targetUser, reloadPermissions})
         });
     };
 
+const MODULE_APPLICABLE_ACTIONS = {
+    "Dashboard": ["View"],
+    "My Tasks": ["View", "Add", "Edit", "Delete"],
+    "Assigned By Me": ["View", "Add", "Edit", "Delete"],
+    "Task Board": ["View", "Add", "Edit", "Delete"],
+    "Calendar": ["View", "Edit", "Delete"],
+    "Messages": ["View", "Add"],
+    "All Tasks": ["View", "Add", "Edit", "Delete"],
+    "Team Tasks": ["View"],
+    "Members": ["View", "Add", "Edit", "Delete"],
+    "Projects": ["View", "Add", "Edit", "Delete"],
+    "Sales Pipeline": ["View", "Add", "Edit", "Delete"],
+    "Reports": ["View"],
+    "Password Resets": ["View", "Edit"],
+    "Audit Log": ["View"],
+    "Recycle Bin": ["View", "Add", "Delete"],
+    "Permissions": ["View", "Edit"],
+    "Notifications": ["View", "Edit"],
+    "Settings": ["View", "Edit"],
+};
+
+const ACTION_TOOLTIP_FALLBACKS = {
+    "Dashboard": {View: "View KPI overview on the Dashboard"},
+    "My Tasks": {
+        View: "View My Tasks in sidebar and open the page",
+        Add: "Create new tasks (+ Create Task)",
+        Edit: "Edit tasks, change status, checklists, comments & upload attachments",
+        Delete: "Delete tasks and attachments",
+    },
+    "Assigned By Me": {
+        View: "View Assigned By Me in sidebar and open the page",
+        Add: "Create and assign new tasks",
+        Edit: "Edit tasks you assigned and change their status",
+        Delete: "Delete tasks you created",
+    },
+    "Task Board": {
+        View: "View Task Board (Kanban) in sidebar and open the page",
+        Add: "Quick-add tasks directly from board columns",
+        Edit: "Drag and drop cards between columns to change status",
+        Delete: "Delete tasks from the board modal",
+    },
+    "Calendar": {
+        View: "View Calendar in sidebar and see task deadlines",
+        Edit: "Edit task details from the calendar modal",
+        Delete: "Delete tasks from the calendar modal",
+    },
+    "Messages": {
+        View: "View Messages in sidebar and read chats",
+        Add: "Send messages in 1-on-1 & group chats",
+    },
+    "All Tasks": {
+        View: "View All Tasks across the workspace",
+        Add: "Create new tasks (+ Create Task)",
+        Edit: "Edit tasks (subject to ownership/admin rules)",
+        Delete: "Delete tasks (subject to creator/admin rules)",
+    },
+    "Team Tasks": {View: "View Team Tasks workload distribution"},
+    "Members": {
+        View: "View Members in sidebar and team directory",
+        Add: "Add new team members (+ Add Member)",
+        Edit: "Edit member profiles, roles, or departments",
+        Delete: "Remove team members",
+    },
+    "Projects": {
+        View: "View Projects in sidebar and project list",
+        Add: "Create new projects (+ New Project)",
+        Edit: "Edit project details, status, and members",
+        Delete: "Delete projects",
+    },
+    "Sales Pipeline": {
+        View: "View Sales Pipeline in sidebar and deals",
+        Add: "Create new deals (+ New Deal)",
+        Edit: "Edit deal details and move stages",
+        Delete: "Delete deals",
+    },
+    "Reports": {View: "View Reports & analytics charts"},
+    "Password Resets": {
+        View: "View Password Reset requests in sidebar",
+        Edit: "Approve and reset user passwords",
+    },
+    "Audit Log": {View: "View Audit Log of system changes"},
+    "Recycle Bin": {
+        View: "View Recycle Bin in sidebar and deleted items",
+        Add: "Restore soft-deleted records",
+        Delete: "Permanently purge records from Recycle Bin",
+    },
+    "Permissions": {
+        View: "View Permissions Matrix",
+        Edit: "Modify and save user permissions",
+    },
+    "Notifications": {
+        View: "View Notifications page",
+        Edit: "Mark notifications as read",
+    },
+    "Settings": {
+        View: "View Settings page",
+        Edit: "Update avatar, password, and notification preferences",
+    },
+};
+
+function getPermissionTooltip(permission, isDefaultOn) {
+    const modHelp = ACTION_TOOLTIP_FALLBACKS[permission.module]?.[permission.label];
+    const base = permission.help || modHelp || `${permission.label} access for ${permission.module}`;
+    return `${base} (${isDefaultOn ? "role default: on" : "role default: off"})`;
+}
+
     const PermissionCheckboxCell = ({permission}) => {
         if (!permission) {
             return <td className="pm-na" title="Not used for this module">&ndash;</td>;
@@ -705,11 +811,14 @@ function PermissionEditorModal({permissionsData, targetUser, reloadPermissions})
         const isChangedFromDefault = activePermissions[permission.key] !== isRoleDefaultActive(permission.key);
         const locked = isPermissionLocked(permission.key);
 
+        const tooltipText = getPermissionTooltip(permission, isRoleDefaultActive(permission.key));
+
         return (
             <td className="pm-cell">
                 <label
                     className={`pm-box${isChangedFromDefault ? " changed" : ""}`}
-                    title={`${permission.help} (${isRoleDefaultActive(permission.key) ? "role default: on" : "role default: off"})`}
+                    title={tooltipText}
+                    data-tooltip={tooltipText}
                 >
                     <input
                         type="checkbox"
@@ -791,10 +900,16 @@ function PermissionEditorModal({permissionsData, targetUser, reloadPermissions})
                     {actionModules.map((moduleName) => [
                         <tr key={moduleName}>
                             <td className="strong">{moduleName}</td>
-                            {STANDARD_PERMISSION_ACTIONS.map((action) => (
-                                <PermissionCheckboxCell key={action}
-                                                        permission={index.byModuleAction[`${moduleName}|${action}`]}/>
-                            ))}
+                            {STANDARD_PERMISSION_ACTIONS.map((action) => {
+                                const allowedActions = MODULE_APPLICABLE_ACTIONS[moduleName];
+                                const isApplicable = !allowedActions || allowedActions.includes(action);
+                                return (
+                                    <PermissionCheckboxCell
+                                        key={action}
+                                        permission={isApplicable ? index.byModuleAction[`${moduleName}|${action}`] : null}
+                                    />
+                                );
+                            })}
                         </tr>,
                         ...(index.extraPermissionsByModule[moduleName] || []).map((extraPerm) => (
                             <tr key={extraPerm.key} className="pm-extra">
