@@ -1439,7 +1439,11 @@ export function Audit() {
                                                                 const before = oldObj?.[slug] || {};
                                                                 const after = newObj?.[slug] || {};
                                                                 const actions = ["view", "add", "edit", "delete"];
-                                                                const label = slug.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+                                                                const MODULE_DISPLAY_LABELS = {
+                                                                    chat: "Messages",
+                                                                    password_reset_request: "Password Resets",
+                                                                };
+                                                                const label = MODULE_DISPLAY_LABELS[slug] || slug.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
                                                                 const added = actions.filter((a) => !before[a] && after[a]);
                                                                 const removed = actions.filter((a) => before[a] && !after[a]);
                                                                 return (
