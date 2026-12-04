@@ -102,6 +102,7 @@ export function Shell() {
       return false;
     }
   });
+  const [hoveredNav, setHoveredNav] = useState(null);
 
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const mainContentRef = useRef(null);
@@ -274,7 +275,7 @@ export function Shell() {
       <aside
         className={
           "sidebar" +
-          (isSidebarCollapsed ? " collapsed" : "") +
+          (isSidebarCollapsed && !isMobileDrawerOpen ? " collapsed" : "") +
           (isMobileDrawerOpen ? " open" : "")
         }
         id="sidebar"
@@ -291,7 +292,7 @@ export function Shell() {
               if (event.key === "Enter") navigateToView("dashboard");
             }}
           >
-            <img src={CONFIG.LOGO} alt={CONFIG.ORG} />
+            <img src={isSidebarCollapsed && !isMobileDrawerOpen ? CONFIG.SHORT_LOGO : CONFIG.LOGO} alt={CONFIG.ORG} />
           </div>
         </div>
 
@@ -345,7 +346,17 @@ export function Shell() {
                     }
                     data-nav={viewKey}
                     title={label}
-                    onClick={() => navigateToView(viewKey)}
+                    onMouseEnter={(e) => {
+                      if (isSidebarCollapsed && !isMobileDrawerOpen) {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setHoveredNav({ label, top: rect.top + rect.height / 2 });
+                      }
+                    }}
+                    onMouseLeave={() => setHoveredNav(null)}
+                    onClick={() => {
+                      setHoveredNav(null);
+                      navigateToView(viewKey);
+                    }}
                   >
                     <span className="nav-ico">
                       <Icon name={VIEWS[viewKey].icon} />
@@ -358,6 +369,12 @@ export function Shell() {
             );
           })}
         </nav>
+
+        {isSidebarCollapsed && !isMobileDrawerOpen && hoveredNav && (
+          <div className="sb-tooltip" style={{ top: hoveredNav.top }}>
+            {hoveredNav.label}
+          </div>
+        )}
 
         {/* Current User Profile Footer */}
         <div className="sb-foot" id="sbFoot">

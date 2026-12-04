@@ -147,6 +147,11 @@ export function Notifications() {
       return;
     }
 
+    if (notification.kind === "chat_mention" || notification.extra_params?.conversation_id || notification.conversationId) {
+      navigateToView("messages");
+      return;
+    }
+
     if (notification.userId && notification.kind === "user") {
       navigateToDetail("user", notification.userId);
       return;

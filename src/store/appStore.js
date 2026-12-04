@@ -181,7 +181,7 @@ export function showToast(message, kind = "ok") {
     setTimeout(() => {
       appStore.activeToasts = appStore.activeToasts.filter(item => item !== toastItem);
       emitStoreChange();
-    }, 200);
+    }, 280);
   }, 3800);
 }
 

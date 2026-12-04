@@ -90,6 +90,7 @@ export const CONFIG = {
   APP_NAME: "10X Agency Task Management CRM",
   ORG: "10X Agency",
   LOGO: "assets/img/logo.png",
+  SHORT_LOGO: "assets/img/short-logo.png",
   MAX_UPLOAD_MB: 5,
   OWN_FILE_DELETE_HOURS: 24
 };

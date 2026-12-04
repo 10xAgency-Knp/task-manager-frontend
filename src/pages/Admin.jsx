@@ -1414,18 +1414,86 @@ export function Audit() {
                             </span>
                                                 </>
                                             )}
-                                            {isExpanded && (
-                                                <div className="audit-diff">
-                                                    <div>
-                                                        <div className="k">Before</div>
-                                                        <AuditDiffValue value={row.old_value}/>
+                                            {isExpanded && (() => {
+                                                const parseObj = (v) => {
+                                                    if (v && typeof v === "object") return v;
+                                                    if (typeof v === "string") {
+                                                        try {
+                                                            const parsed = JSON.parse(v);
+                                                            return parsed && typeof parsed === "object" ? parsed : null;
+                                                        } catch {
+                                                            return null;
+                                                        }
+                                                    }
+                                                    return null;
+                                                };
+                                                const oldObj = row.action === "permissions_changed" ? parseObj(row.old_value) : null;
+                                                const newObj = row.action === "permissions_changed" ? parseObj(row.new_value) : null;
+                                                if (row.action === "permissions_changed" && (oldObj || newObj)) {
+                                                    return (
+                                                        <div className="perm-audit-diff">
+                                                            {Array.from(new Set([
+                                                                ...Object.keys(oldObj || {}),
+                                                                ...Object.keys(newObj || {}),
+                                                            ])).map((slug) => {
+                                                                const before = oldObj?.[slug] || {};
+                                                                const after = newObj?.[slug] || {};
+                                                                const actions = ["view", "add", "edit", "delete"];
+                                                                const label = slug.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+                                                                const added = actions.filter((a) => !before[a] && after[a]);
+                                                                const removed = actions.filter((a) => before[a] && !after[a]);
+                                                                return (
+                                                                    <div key={slug} className="perm-audit-card">
+                                                                        <div className="perm-audit-head">
+                                                                            <span className="perm-audit-mod">{label}</span>
+                                                                            <span className="perm-audit-badges">
+                                                                                {added.map((a) => (
+                                                                                    <span key={`+${a}`} className="perm-pill-add">
+                                                                                        + {a.charAt(0).toUpperCase() + a.slice(1)}
+                                                                                    </span>
+                                                                                ))}
+                                                                                {removed.map((a) => (
+                                                                                    <span key={`-${a}`} className="perm-pill-rem">
+                                                                                        &minus; {a.charAt(0).toUpperCase() + a.slice(1)}
+                                                                                    </span>
+                                                                                ))}
+                                                                            </span>
+                                                                        </div>
+                                                                        <div className="perm-audit-row">
+                                                                            <span className="perm-audit-lbl">Before:</span>
+                                                                            {actions.map((a) => (
+                                                                                <span key={a} className={`perm-flag ${before[a] ? "on" : "off"}`}>
+                                                                                    {a.charAt(0).toUpperCase() + a.slice(1)}: {before[a] ? "On" : "Off"}
+                                                                                </span>
+                                                                            ))}
+                                                                        </div>
+                                                                        <div className="perm-audit-row">
+                                                                            <span className="perm-audit-lbl">After:</span>
+                                                                            {actions.map((a) => (
+                                                                                <span key={a} className={`perm-flag ${after[a] ? "on" : "off"}`}>
+                                                                                    {a.charAt(0).toUpperCase() + a.slice(1)}: {after[a] ? "On" : "Off"}
+                                                                                </span>
+                                                                            ))}
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    );
+                                                }
+                                                return (
+                                                    <div className="audit-diff">
+                                                        <div>
+                                                            <div className="k">Before</div>
+                                                            <AuditDiffValue value={row.old_value}/>
+                                                        </div>
+                                                        <div>
+                                                            <div className="k">After</div>
+                                                            <AuditDiffValue value={row.new_value}/>
+                                                        </div>
                                                     </div>
-                                                    <div>
-                                                        <div className="k">After</div>
-                                                        <AuditDiffValue value={row.new_value}/>
-                                                    </div>
-                                                </div>
-                                            )}
+                                                );
+                                            })()}
                                         </td>
                                     </tr>
                                 );
