@@ -1229,8 +1229,10 @@ export function Messages() {
             </button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: "8px 0 14px", borderBottom: "1px solid var(--border)", marginBottom: 12 }}>
-            <div style={{ width: 54, height: 54, borderRadius: 16, background: activeConv.type === "group" ? "var(--green)" : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 18 }}>
-              {getConvTitle(activeConv).slice(0, 2).toUpperCase()}
+            <div style={{ width: 54, height: 54, borderRadius: 16, background: activeConv.type === "group" ? "var(--green)" : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 18, overflow: "hidden" }}>
+              {activeConv.type !== "group" && otherPeer?.avatar ? (
+                <img src={resolveMediaUrl(otherPeer.avatar)} alt={getConvTitle(activeConv)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              ) : getConvTitle(activeConv).slice(0, 2).toUpperCase()}
             </div>
             <div style={{ fontWeight: 700, fontSize: 14, marginTop: 8 }}>{getConvTitle(activeConv)}</div>
             {otherPeer?.designation ? (
