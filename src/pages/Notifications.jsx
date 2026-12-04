@@ -147,7 +147,13 @@ export function Notifications() {
       return;
     }
 
-    if (notification.kind === "chat_mention" || notification.extra_params?.conversation_id || notification.conversationId) {
+    const chatConvId = notification.extra_params?.conversation_id || notification.conversationId;
+    if (notification.kind === "chat_mention" || notification.kind === "chat_group_added" || chatConvId) {
+      if (chatConvId) {
+        try {
+          sessionStorage.setItem("pendingChatConvId", String(chatConvId));
+        } catch {}
+      }
       navigateToView("messages");
       return;
     }

@@ -175,6 +175,20 @@ export function Messages() {
   const [replyTo, setReplyTo] = useState(null);
   const [editingMsg, setEditingMsg] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  useEffect(() => {
+    if (!conversations.length) return;
+    try {
+      const pending = sessionStorage.getItem("pendingChatConvId");
+      if (pending) {
+        const targetId = Number(pending);
+        if (conversations.some(c => Number(c.id) === targetId)) {
+          setActiveId(targetId);
+          sessionStorage.removeItem("pendingChatConvId");
+        }
+      }
+    } catch {}
+  }, [conversations, setActiveId]);
   const [pinIndex, setPinIndex] = useState(0);
   const [openMenuMsgId, setOpenMenuMsgId] = useState(null);
   const [openReactMsgId, setOpenReactMsgId] = useState(null);
@@ -644,6 +658,47 @@ export function Messages() {
             <div style={{ flex: 1, overflowY: "auto", padding: 16, background: "var(--surface2)", display: "flex", flexDirection: "column", gap: 12 }}>
               {loadingMsgs ? (
                 <div className="muted" style={{ fontSize: 12.5 }}>Loading messages...</div>
+              ) : messages.length === 0 && !threadSearch.trim() ? (
+                <div className="chat-wave-wrap">
+                  <button
+                    type="button"
+                    className="chat-wave-card"
+                    onClick={() => {
+                      const myName = currentUser?.name || "there";
+                      if (activeConv.type === "group") {
+                        const memberNames = (activeConv.participants || []).map(p => p.name).filter(Boolean).join(", ");
+                        const groupName = activeConv.name || "Group Chat";
+                        sendMessage(`👋 Hii everyone! I'm ${myName}\nWelcome to ${groupName}${memberNames ? `\nMembers: ${memberNames}` : ""}`);
+                      } else {
+                        sendMessage(`👋 Hii, I'm ${myName}!`);
+                      }
+                    }}
+                  >
+                    <span className="chat-wave-emoji">&#128075;</span>
+                    <div className="chat-wave-title">
+                      {activeConv.type === "group"
+                        ? `Welcome to ${activeConv.name || "Group Chat"}`
+                        : `Say Hi to ${otherPeer?.name || "them"}`}
+                    </div>
+                    {activeConv.type === "group" && (activeConv.participants || []).length > 0 && (
+                      <div className="chat-wave-chips">
+                        {(activeConv.participants || []).map(p => (
+                          <span key={p.id} className="chat-wave-chip">{p.name}</span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="chat-wave-sub">
+                      {activeConv.type === "group"
+                        ? "No messages yet. Click to greet the group!"
+                        : "No messages yet. Click to start chatting!"}
+                    </div>
+                    <div className="chat-wave-pill">
+                      {activeConv.type === "group"
+                        ? `Send: "Hii everyone! I'm ${currentUser?.name || "there"} — welcome to ${activeConv.name || "Group Chat"} 👋"`
+                        : `Send: "Hii, I'm ${currentUser?.name || "there"}! 👋"`}
+                    </div>
+                  </button>
+                </div>
               ) : (
                 (threadSearch.trim()
                   ? messages.filter(m => (m.body || "").toLowerCase().includes(threadSearch.trim().toLowerCase()))
@@ -933,7 +988,7 @@ export function Messages() {
                     style={{ display: "none" }}
                     onChange={e => setAttachment(e.target.files?.[0] || null)}
                   />
-                  <button type="button" className="icon-sq" title="Attach file" aria-label="Attach file" onClick={() => fileInputRef.current?.click()}>
+                  <button type="button" className="icon-sq" title="Attach file" data-tip="Attach file" aria-label="Attach file" onClick={() => fileInputRef.current?.click()}>
                     <Icon name="attach" />
                   </button>
                   {isRecording ? (
@@ -949,8 +1004,8 @@ export function Messages() {
                     </div>
                   ) : (
                     <>
-                      <button type="button" className="icon-sq" title="Record voice note" aria-label="Record voice note" onClick={startRecording}>
-                        🎙️
+                      <button type="button" className="icon-sq" title="Record voice note" data-tip="Record voice note" aria-label="Record voice note" onClick={startRecording}>
+                        <Icon name="mic" />
                       </button>
                       <input
                         className="i"
@@ -1192,27 +1247,32 @@ export function Messages() {
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4, marginBottom: 12, background: "var(--surface2)", padding: 4, borderRadius: 10 }}>
             {[
-              ["details", "Details"],
-              ["media", "Media"],
-              ["files", "Files"],
-              ["links", "Links"],
-            ].map(([k, lbl]) => (
+              ["details", "Details", "info"],
+              ["media", "Media", "image"],
+              ["files", "Files", "file"],
+              ["links", "Links", "link"],
+            ].map(([k, lbl, ico]) => (
               <button
                 key={k}
                 type="button"
                 className="btn btn-sm"
+                title={lbl}
+                data-tip={lbl}
+                aria-label={lbl}
                 style={{
-                  padding: "5px 4px",
-                  fontSize: 11.5,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  height: 32,
+                  padding: "0 4px",
                   borderRadius: 7,
                   background: infoTab === k ? "#fff" : "transparent",
                   color: infoTab === k ? "var(--navy)" : "var(--text2)",
-                  fontWeight: infoTab === k ? 700 : 500,
                   boxShadow: infoTab === k ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
                 }}
                 onClick={() => setInfoTab(k)}
               >
-                {lbl}
+                <Icon name={ico} />
               </button>
             ))}
           </div>
