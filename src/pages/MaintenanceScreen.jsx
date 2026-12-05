@@ -310,6 +310,8 @@ export function MaintenanceScreen({ maintenanceInfo }) {
         }
         @media (max-width: 780px) {
           .maint-update-card { grid-template-columns: 1fr; }
+          .maint-visual-pane { order: -1; background: #e2e8f0 !important; }
+          .maint-wave-bg { display: none !important; }
         }
       `}</style>
 
@@ -393,6 +395,7 @@ export function MaintenanceScreen({ maintenanceInfo }) {
         </div>
 
         <div
+          className="maint-visual-pane"
           style={{
             background: "#ffffff",
             display: "grid",
@@ -403,6 +406,7 @@ export function MaintenanceScreen({ maintenanceInfo }) {
           }}
         >
           <svg
+            className="maint-wave-bg"
             viewBox="0 0 560 430"
             preserveAspectRatio="none"
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
