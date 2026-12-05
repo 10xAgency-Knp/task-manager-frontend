@@ -233,7 +233,7 @@ export function MaintenanceScreen({ maintenanceInfo }) {
         ref={canvasRef}
         aria-hidden="true"
         style={{
-          position: "absolute",
+          position: "fixed",
           inset: 0,
           zIndex: 10,
           pointerEvents: "none"
@@ -248,7 +248,7 @@ export function MaintenanceScreen({ maintenanceInfo }) {
         playsInline
         aria-hidden="true"
         style={{
-          position: "absolute",
+          position: "fixed",
           bottom: "-50px",
           left: 0,
           height: 220,
