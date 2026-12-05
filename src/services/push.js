@@ -151,7 +151,6 @@ export async function pushDisable() {
  * @param {string} tag
  */
 export function showDeviceNotification(title, body, url, tag, force = false) {
-  if (!force && !PUSH.active) return;
   if (!("Notification" in window) || Notification.permission !== "granted") return;
 
   try {

@@ -91,7 +91,7 @@ export const CONFIG = {
   ORG: "10X Agency",
   LOGO: "assets/img/logo.png",
   SHORT_LOGO: "assets/img/short-logo.png",
-  MAX_UPLOAD_MB: 5,
+  MAX_UPLOAD_MB: 3,
   OWN_FILE_DELETE_HOURS: 24
 };
 

@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { appStore, showToast, showErrorToast } from "../store/appStore.js";
 import { API, CONFIG } from "../services/api.js";
+import { downloadAttachmentBlob } from "../services/httpApi.js";
 import { Icon } from "../components/Icon.jsx";
 import {
   can,
@@ -49,7 +50,7 @@ import {
   AccessDeniedPage,
   ServerErrorPage
 } from "./errors/index.js";
-import { confirmBox, closeModal } from "../components/Modal.jsx";
+import { confirmBox, openModal, closeModal, ModalFrame } from "../components/Modal.jsx";
 import { usePageHeader } from "../hooks/useHead.js";
 import { openTask } from "../components/forms/TaskForm.jsx";
 
@@ -967,6 +968,140 @@ function CommentsSection({ taskDetail, taskId, canUpdate, reload }) {
    ATTACHMENTS & FILE UPLOADS COMPONENT
    ========================================================================== */
 
+function getAttachmentVisual(attachment) {
+  const ext = (attachment?.name || "").split(".").pop().toLowerCase();
+  const mime = (attachment?.mime || attachment?.mimeType || "").toLowerCase();
+
+  if (mime.startsWith("image/") || ["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) {
+    return { icon: "image", color: "#0284c7", bg: "#e0f2fe" };
+  }
+  if (mime.startsWith("video/") || ["mp4", "mov", "webm"].includes(ext)) {
+    return { icon: "video", color: "#7c3aed", bg: "#ede9fe" };
+  }
+  if (mime === "application/pdf" || ext === "pdf") {
+    return { icon: "file", color: "#dc2626", bg: "#fee2e2" };
+  }
+  return { icon: "file", color: "#475569", bg: "#f1f5f9" };
+}
+
+function AttachmentPreviewModal({ attachment, onDownload }) {
+  const [blobUrl, setBlobUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = "";
+
+    setLoading(true);
+    setErrorMsg("");
+
+    downloadAttachmentBlob(attachment.id)
+      .then(blob => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setBlobUrl(objectUrl);
+      })
+      .catch(err => {
+        if (!active) return;
+        setErrorMsg(err?.message || "Failed to load attachment preview.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [attachment.id]);
+
+  const ext = (attachment.name || "").split(".").pop().toLowerCase();
+  const mime = (attachment.mime || "").toLowerCase();
+  const isImage = mime.startsWith("image/") || ["jpg", "jpeg", "png", "gif", "webp"].includes(ext);
+  const isVideo = mime.startsWith("video/") || ["mp4", "mov", "webm"].includes(ext);
+  const isPdf = mime === "application/pdf" || ext === "pdf";
+
+  return (
+    <ModalFrame
+      title={attachment.name || "Attachment Preview"}
+      footer={
+        <>
+          <div className="muted" style={{ marginRight: "auto", fontSize: 12.2 }}>
+            {attachment.by ? `${attachment.by} · ` : ""}
+            {formatByteSize(attachment.size)}
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={event => onDownload(event.currentTarget)}
+          >
+            <Icon name="down" /> Download
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={closeModal}>
+            Close
+          </button>
+        </>
+      }
+    >
+      {loading ? (
+        <div className="muted" style={{ padding: "48px 0", textAlign: "center" }}>
+          Loading preview...
+        </div>
+      ) : errorMsg ? (
+        <div className="muted" style={{ padding: "36px 0", textAlign: "center", color: "var(--danger, #dc2626)" }}>
+          {errorMsg}
+        </div>
+      ) : isImage ? (
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden" }}>
+          <img
+            src={blobUrl}
+            alt={attachment.name}
+            style={{
+              maxWidth: "100%",
+              maxHeight: "calc(100vh - 320px)",
+              width: "auto",
+              height: "auto",
+              objectFit: "contain",
+              display: "block",
+              borderRadius: 6
+            }}
+          />
+        </div>
+      ) : isVideo ? (
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden" }}>
+          <video
+            src={blobUrl}
+            controls
+            style={{
+              maxWidth: "100%",
+              maxHeight: "calc(100vh - 320px)",
+              display: "block",
+              borderRadius: 6
+            }}
+          />
+        </div>
+      ) : isPdf ? (
+        <iframe
+          src={blobUrl}
+          title={attachment.name}
+          style={{
+            width: "100%",
+            height: "calc(100vh - 320px)",
+            border: "none",
+            display: "block",
+            borderRadius: 6
+          }}
+        />
+      ) : (
+        <div className="muted" style={{ padding: "36px 0", textAlign: "center" }}>
+          Preview is not available for this file type. Use Download to open it.
+        </div>
+      )}
+    </ModalFrame>
+  );
+}
+
 function AttachmentsSection({ taskDetail, taskId, task, canUpload, reload }) {
   const attachmentsList = taskDetail.attachments || [];
   const [uploadQueue, setUploadQueue] = useState([]);
@@ -1087,6 +1222,16 @@ function AttachmentsSection({ taskDetail, taskId, task, canUpload, reload }) {
     setTimeout(processUploadQueue, 0);
   };
 
+  const handleViewAttachment = attachment => {
+    openModal(
+      <AttachmentPreviewModal
+        attachment={attachment}
+        onDownload={triggerButton => handleDownloadAttachment(attachment, triggerButton)}
+      />,
+      { wide: true }
+    );
+  };
+
   const handleDownloadAttachment = async (attachment, triggerButton) => {
     triggerButton.disabled = true;
     try {
@@ -1123,10 +1268,15 @@ function AttachmentsSection({ taskDetail, taskId, task, canUpload, reload }) {
       <div className="card-body">
         <div id="fileList">
           {attachmentsList.length ? (
-            attachmentsList.map(attachment => (
+            attachmentsList.map(attachment => {
+              const visual = getAttachmentVisual(attachment);
+              return (
               <div key={attachment.id} className="file-item">
-                <span className="file-ico">
-                  <Icon name="file" />
+                <span
+                  className="file-ico"
+                  style={{ color: visual.color, backgroundColor: visual.bg }}
+                >
+                  <Icon name={visual.icon} />
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="n ellipsis">{attachment.name}</div>
@@ -1137,14 +1287,24 @@ function AttachmentsSection({ taskDetail, taskId, task, canUpload, reload }) {
                 </div>
 
                 {can.files() ? (
-                  <button
-                    className="mini-btn"
-                    data-filedl={attachment.id}
-                    title="Download"
-                    onClick={event => handleDownloadAttachment(attachment, event.currentTarget)}
-                  >
-                    <Icon name="down" />
-                  </button>
+                  <>
+                    <button
+                      className="mini-btn"
+                      data-fileview={attachment.id}
+                      title="View"
+                      onClick={() => handleViewAttachment(attachment)}
+                    >
+                      <Icon name="eye" />
+                    </button>
+                    <button
+                      className="mini-btn"
+                      data-filedl={attachment.id}
+                      title="Download"
+                      onClick={event => handleDownloadAttachment(attachment, event.currentTarget)}
+                    >
+                      <Icon name="down" />
+                    </button>
+                  </>
                 ) : null}
 
                 {can.removeFile(attachment, task) ? (
@@ -1158,7 +1318,8 @@ function AttachmentsSection({ taskDetail, taskId, task, canUpload, reload }) {
                   </button>
                 ) : null}
               </div>
-            ))
+              );
+            })
           ) : (
             <div className="muted" style={{ fontSize: 12.6, padding: "6px 0" }}>
               No files yet

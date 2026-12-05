@@ -152,7 +152,7 @@ let hasInitializedNotifiedCache = false;
  */
 export async function notifPollOnce() {
   const isBackgroundPushEnabled =
-    Boolean(PUSH.active) && "Notification" in window && Notification.permission === "granted";
+    "Notification" in window && Notification.permission === "granted";
 
   if (
     !API.authed ||

@@ -229,6 +229,26 @@ export function ModalFrame({ title, sub, subtitle, wide, foot, footer, children 
  */
 export function ModalHost() {
   const currentModal = appStore.activeModal;
+  const hasOpenModal = Boolean(currentModal || appStore.confirmModalStack.length);
+
+  // Freeze background scroll whenever any modal is open
+  useEffect(() => {
+    if (!hasOpenModal) return;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const mainContent = document.querySelector(".content");
+    const prevContentOverflow = mainContent ? mainContent.style.overflow : "";
+
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    if (mainContent) mainContent.style.overflow = "hidden";
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      if (mainContent) mainContent.style.overflow = prevContentOverflow;
+    };
+  }, [hasOpenModal]);
 
   // Auto-focus first input when modal opens
   useEffect(() => {

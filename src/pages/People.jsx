@@ -1456,8 +1456,8 @@ function ProfilePhotoCard() {
             return setHintMessage({text: "The file is empty.", isError: true});
         }
 
-        if (selectedFile.size > 10 * 1024 * 1024) {
-            return setHintMessage({text: "The photo must be 10 MB or smaller.", isError: true});
+        if (selectedFile.size > CONFIG.MAX_UPLOAD_MB * 1024 * 1024) {
+            return setHintMessage({text: `The photo must be ${CONFIG.MAX_UPLOAD_MB} MB or smaller.`, isError: true});
         }
 
         setIsUploading(true);
