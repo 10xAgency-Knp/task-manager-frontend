@@ -124,6 +124,7 @@ httpClient.interceptors.response.use(
       setStoreState({
         currentScreen: "maintenance",
         screen: "maintenance",
+        maintenanceInfo: errorData?.maintenance || null,
         activeModal: null,
         modalStack: [],
       });
