@@ -45,7 +45,26 @@ export default function App() {
 
   let activeScreenElement;
 
-  if (store.currentScreen === "boot") {
+  if (store.currentScreen === "maintenance") {
+    activeScreenElement = (
+      <div className="loader">
+        <div className="brand-pill">10X Agency CRM</div>
+        <div style={{ maxWidth: 420, textAlign: "center", padding: "24px 20px" }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 20 }}>System Under Maintenance</h2>
+          <p className="muted" style={{ margin: "0 0 18px", fontSize: 13.5 }}>
+            The server is currently down for maintenance. Please try again shortly.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => window.location.reload()}
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  } else if (store.currentScreen === "boot") {
     activeScreenElement = (
       <div className="loader">
         <div className="brand-pill">10X Agency CRM</div>

@@ -118,6 +118,21 @@ httpClient.interceptors.response.use(
     const status = error.response ? error.response.status : null;
     const errorData = error.response ? error.response.data : null;
 
+    // 0. Maintenance mode (php artisan down -> HTTP 503)
+    if (status === 503) {
+      stopPoll();
+      setStoreState({
+        currentScreen: "maintenance",
+        screen: "maintenance",
+        activeModal: null,
+        modalStack: [],
+      });
+      const maintenanceError = new Error(errorData?.message || "System is under maintenance.");
+      maintenanceError.status = 503;
+      maintenanceError.silent = true;
+      return Promise.reject(maintenanceError);
+    }
+
     // 1. Session expired or unauthenticated
     if (status === 401) {
       clearAuthToken();
