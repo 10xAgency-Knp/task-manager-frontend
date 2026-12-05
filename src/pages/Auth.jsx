@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 import { appStore, setStoreState, showToast, showErrorToast } from "../store/appStore.js";
 import { API, CONFIG, sessionSet, sessionClear } from "../services/api.js";
+import { httpClient } from "../services/httpApi.js";
 import { Icon } from "../components/Icon.jsx";
 import { validatePasswordStrength, formatLockoutDuration, formatMMSS } from "../utils/helpers.js";
 import { startPoll, stopPoll, applyLoad } from "../services/sync.js";
@@ -47,7 +48,10 @@ export async function boot() {
 
   try {
     const sessionResponse = await API.call("session", {}, { quietAuth: true });
+    if (appStore.currentScreen === "maintenance") return;
     if (!sessionResponse.authed) {
+      await httpClient.get("/auth/me", { quietAuth: true }).catch(() => {});
+      if (appStore.currentScreen === "maintenance") return;
       return setStoreState({ screen: "login" });
     }
 
