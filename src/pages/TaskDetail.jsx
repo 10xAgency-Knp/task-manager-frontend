@@ -999,6 +999,7 @@ function AttachmentsSection({ taskDetail, taskId, task, canUpload, reload }) {
         await API.uploadWithProgress(
           {
             task: taskId,
+            file: job.file,
             name: job.file.name,
             mime: job.file.type || "",
             data: base64Data
