@@ -3,9 +3,12 @@ import { appStore } from "../store/appStore.js";
 import { usePageHeader } from "../hooks/useHead.js";
 import { useChat } from "../hooks/useChat.js";
 import { chatApi } from "../services/chatApi.js";
+import { httpClient } from "../services/httpApi.js";
+import { CONFIG } from "../services/api.js";
 import { getActiveUsers } from "../utils/helpers.js";
 import { showErrorToast, showToast } from "../store/appStore.js";
 import { Icon } from "../components/Icon.jsx";
+import { openModal, closeModal, ModalFrame } from "../components/Modal.jsx";
 
 function formatDayLabel(iso) {
   if (!iso) return "";
@@ -221,6 +224,7 @@ export function Messages() {
   const [newTab, setNewTab] = useState("direct");
   const [groupName, setGroupName] = useState("");
   const [selectedMembers, setSelectedMembers] = useState([]);
+  const [groupMemberSearch, setGroupMemberSearch] = useState("");
   const [showInfo, setShowInfo] = useState(false);
   const [infoTab, setInfoTab] = useState("details");
   const [chatUsers, setChatUsers] = useState([]);
@@ -468,6 +472,72 @@ export function Messages() {
         p => Number(p.id) === Number(currentUser?.id) && p.role === "admin"
       ));
 
+  const canEditGroupPhoto =
+    activeConv?.type === "group" &&
+    (Number(activeConv.created_by) === Number(currentUser?.id) ||
+      Boolean(currentUser?.superAdmin));
+
+  const groupAvatarInputRef = useRef(null);
+  const [isUploadingGroupAvatar, setIsUploadingGroupAvatar] = useState(false);
+
+  const handlePreviewAvatar = (avatarUrl, title) => {
+    if (!avatarUrl) return;
+    openModal(
+      <ModalFrame
+        title={title || "Profile Photo"}
+        footer={
+          <button type="button" className="btn btn-ghost" onClick={closeModal}>
+            Close
+          </button>
+        }
+      >
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden" }}>
+          <img
+            src={resolveMediaUrl(avatarUrl)}
+            alt={title || "Profile Photo"}
+            style={{
+              maxWidth: "100%",
+              maxHeight: "calc(100vh - 320px)",
+              width: "auto",
+              height: "auto",
+              objectFit: "contain",
+              display: "block",
+              borderRadius: 8
+            }}
+          />
+        </div>
+      </ModalFrame>,
+      { wide: true }
+    );
+  };
+
+  const handleGroupAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !activeConv) return;
+    if (file.size > CONFIG.MAX_UPLOAD_MB * 1024 * 1024) {
+      return showToast(`Group photo must be ${CONFIG.MAX_UPLOAD_MB} MB or smaller.`, "err");
+    }
+    setIsUploadingGroupAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      const res = await httpClient.post(`/conversations/${activeConv.id}/avatar`, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+      if (res?.avatar) {
+        setConversations(prev =>
+          prev.map(c => (c.id === activeConv.id ? { ...c, avatar: res.avatar } : c))
+        );
+        showToast("Group photo updated", "ok");
+      }
+    } catch (err) {
+      showErrorToast(err);
+    } finally {
+      setIsUploadingGroupAvatar(false);
+    }
+  };
+
   const handleUpdateMember = async (action, userId) => {
     if (!activeConv || !userId) return;
     try {
@@ -497,7 +567,7 @@ export function Messages() {
               <div style={{ fontWeight: 700, fontSize: 15 }}>Messages</div>
               <div className="muted" style={{ fontSize: 11.5 }}>Workspace communication</div>
             </div>
-            <button className="btn btn-primary btn-sm" onClick={() => setShowNewModal(true)} title="New Chat / Group">+</button>
+            <button className="btn btn-primary btn-sm" onClick={() => setShowNewModal(true)} title="New Chat / Group" style={{ fontSize: "small" }}>+</button>
           </div>
           <input
             className="i"
@@ -548,14 +618,21 @@ export function Messages() {
                     marginBottom: 4
                   }}
                 >
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: c.type === "group" ? "var(--green)" : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 12, flexShrink: 0, overflow: "hidden" }}>
-                    {(() => {
-                      const peer = c.type !== "group" ? (c.participants || []).find(p => Number(p.id) !== Number(currentUser?.id)) : null;
-                      return peer?.avatar ? (
-                        <img src={resolveMediaUrl(peer.avatar)} alt={title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                      ) : title.slice(0, 2).toUpperCase();
-                    })()}
-                  </div>
+                  {(() => {
+                    const peer = c.type !== "group" ? (c.participants || []).find(p => Number(p.id) !== Number(currentUser?.id)) : null;
+                    const avatarUrl = c.type === "group" ? c.avatar : peer?.avatar;
+                    return (
+                      <div
+                        onClick={avatarUrl ? (e) => { e.stopPropagation(); handlePreviewAvatar(avatarUrl, title); } : undefined}
+                        title={avatarUrl ? "Preview photo" : undefined}
+                        style={{ width: 36, height: 36, borderRadius: "50%", background: c.type === "group" ? (c.avatar ? "#ffffff" : "var(--green)") : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 12, flexShrink: 0, overflow: "hidden", border: c.avatar ? "1.5px solid #cbd5e1" : "none", cursor: avatarUrl ? "pointer" : "default" }}
+                      >
+                        {avatarUrl ? (
+                          <img src={resolveMediaUrl(avatarUrl)} alt={title} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                        ) : title.slice(0, 2).toUpperCase()}
+                      </div>
+                    );
+                  })()}
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontWeight: 650, fontSize: 13 }} className="ellipsis">{title}</div>
                     <div className="muted ellipsis" style={{ fontSize: 11.5 }}>
@@ -581,11 +658,44 @@ export function Messages() {
                 <button className="btn btn-ghost btn-sm chat-back-btn" style={{ flexShrink: 0 }} onClick={() => setActiveId(null)}>←</button>
                 <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div className="ellipsis" style={{ fontWeight: 700, fontSize: 14.5 }}>{getConvTitle(activeConv)}</div>
-                  <div className="muted ellipsis" style={{ fontSize: 11.5 }}>
-                    {activeConv.type === "group"
-                      ? `${activeConv.participants?.length || 0} members`
-                      : otherPeer?.online ? "Online" : "Offline"}
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                    {(() => {
+                      const hdrAvatar = activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar;
+                      const hdrTitle = getConvTitle(activeConv);
+                      return (
+                        <div
+                          onClick={hdrAvatar ? () => handlePreviewAvatar(hdrAvatar, hdrTitle) : undefined}
+                          title={hdrAvatar ? "Preview photo" : undefined}
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: "50%",
+                            background: activeConv.type === "group" ? (hdrAvatar ? "#ffffff" : "var(--green)") : "var(--navy)",
+                            color: "#fff",
+                            display: "grid",
+                            placeItems: "center",
+                            fontWeight: 700,
+                            fontSize: 12,
+                            flexShrink: 0,
+                            overflow: "hidden",
+                            border: hdrAvatar ? "1.5px solid #cbd5e1" : "none",
+                            cursor: hdrAvatar ? "pointer" : "default"
+                          }}
+                        >
+                          {hdrAvatar ? (
+                            <img src={resolveMediaUrl(hdrAvatar)} alt={hdrTitle} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                          ) : hdrTitle.slice(0, 2).toUpperCase()}
+                        </div>
+                      );
+                    })()}
+                    <div style={{ minWidth: 0 }}>
+                      <div className="ellipsis" style={{ fontWeight: 700, fontSize: 14.5 }}>{getConvTitle(activeConv)}</div>
+                      <div className="muted ellipsis" style={{ fontSize: 11.5 }}>
+                        {activeConv.type === "group"
+                          ? `${activeConv.participants?.length || 0} members`
+                          : otherPeer?.online ? "Online" : "Offline"}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1229,10 +1339,82 @@ export function Messages() {
             </button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: "8px 0 14px", borderBottom: "1px solid var(--border)", marginBottom: 12 }}>
-            <div style={{ width: 54, height: 54, borderRadius: 16, background: activeConv.type === "group" ? "var(--green)" : "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 18, overflow: "hidden" }}>
-              {activeConv.type !== "group" && otherPeer?.avatar ? (
-                <img src={resolveMediaUrl(otherPeer.avatar)} alt={getConvTitle(activeConv)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              ) : getConvTitle(activeConv).slice(0, 2).toUpperCase()}
+            <div style={{ position: "relative", width: 76, height: 76 }}>
+              <div
+                onClick={() => {
+                  const infoAvatar = activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar;
+                  if (infoAvatar) handlePreviewAvatar(infoAvatar, getConvTitle(activeConv));
+                }}
+                title={(activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar) ? "Preview photo" : undefined}
+                style={{
+                  width: 76,
+                  height: 76,
+                  borderRadius: "50%",
+                  border: "2px solid #cbd5e1",
+                  background: activeConv.type === "group" ? (activeConv.avatar ? "#ffffff" : "var(--green)") : "var(--navy)",
+                  color: "#fff",
+                  display: "grid",
+                  placeItems: "center",
+                  fontWeight: 700,
+                  fontSize: 22,
+                  overflow: "hidden",
+                  boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
+                  cursor: (activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar) ? "pointer" : "default"
+                }}
+              >
+                {activeConv.type === "group" && activeConv.avatar ? (
+                  <img
+                    src={resolveMediaUrl(activeConv.avatar)}
+                    alt={getConvTitle(activeConv)}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                  />
+                ) : activeConv.type !== "group" && otherPeer?.avatar ? (
+                  <img
+                    src={resolveMediaUrl(otherPeer.avatar)}
+                    alt={getConvTitle(activeConv)}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                  />
+                ) : getConvTitle(activeConv).slice(0, 2).toUpperCase()}
+              </div>
+              {canEditGroupPhoto ? (
+                <>
+                  <input
+                    ref={groupAvatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    style={{ display: "none" }}
+                    onChange={handleGroupAvatarUpload}
+                  />
+                  <button
+                    type="button"
+                    title={isUploadingGroupAvatar ? "Uploading..." : (activeConv.avatar ? "Update group photo (max 3 MB)" : "Add group photo (max 3 MB)")}
+                    aria-label="Upload group photo"
+                    disabled={isUploadingGroupAvatar}
+                    onClick={() => groupAvatarInputRef.current?.click()}
+                    style={{
+                      position: "absolute",
+                      right: -2,
+                      bottom: -2,
+                      width: 28,
+                      height: 28,
+                      borderRadius: "50%",
+                      background: "#ffffff",
+                      border: "1.5px solid #cbd5e1",
+                      boxShadow: "0 2px 6px rgba(15, 23, 42, 0.14)",
+                      display: "grid",
+                      placeItems: "center",
+                      color: "#1d7cf2",
+                      cursor: isUploadingGroupAvatar ? "wait" : "pointer",
+                      padding: 0
+                    }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" shapeRendering="geometricPrecision" fill="none" stroke="none">
+                      <path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z" fill="#1d7cf2" stroke="none" />
+                      <circle cx="12" cy="13" r="3" fill="#ffffff" stroke="none" />
+                    </svg>
+                  </button>
+                </>
+              ) : null}
             </div>
             <div style={{ fontWeight: 700, fontSize: 14, marginTop: 8 }}>{getConvTitle(activeConv)}</div>
             {otherPeer?.designation ? (
@@ -1446,21 +1628,209 @@ export function Messages() {
               ) : (
                 <form onSubmit={handleCreateGroup} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   <input className="i" placeholder="Group name..." value={groupName} onChange={e => setGroupName(e.target.value)} />
-                  <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 10, padding: 8 }}>
-                    {teammates.map(u => (
-                      <label key={u.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "6px 4px", fontSize: 13, cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={selectedMembers.includes(u.id)}
-                          onChange={e =>
-                            setSelectedMembers(prev =>
-                              e.target.checked ? [...prev, u.id] : prev.filter(id => id !== u.id)
-                            )
+                  {/* Search + Select visible / Clear All icon buttons */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <input
+                      className="i"
+                      style={{ flex: 1, fontSize: 12.5 }}
+                      placeholder="Search contacts by name, role, or status..."
+                      value={groupMemberSearch}
+                      onChange={e => setGroupMemberSearch(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      title="Select visible"
+                      aria-label="Select visible"
+                      onClick={() => {
+                        const q = groupMemberSearch.trim().toLowerCase();
+                        const visible = teammates.filter(u =>
+                          !q ||
+                          (u.name || "").toLowerCase().includes(q) ||
+                          (u.designation || u.role || "").toLowerCase().includes(q) ||
+                          (u.online ? "online" : "offline").includes(q)
+                        );
+                        setSelectedMembers(prev => {
+                          const next = [...prev];
+                          for (const u of visible) {
+                            if (next.length >= 50) {
+                              showToast("You can add up to 50 members in a group.", "err");
+                              break;
+                            }
+                            if (!next.includes(u.id)) next.push(u.id);
                           }
-                        />
-                        {u.name}
-                      </label>
-                    ))}
+                          return next;
+                        });
+                      }}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 8,
+                        border: "1px solid var(--border)",
+                        background: "var(--surface2)",
+                        color: "#1d4ed8",
+                        display: "grid",
+                        placeItems: "center",
+                        cursor: "pointer",
+                        flexShrink: 0
+                      }}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="9 11 12 14 22 4" />
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      title="Clear search"
+                      aria-label="Clear search"
+                      onClick={() => setGroupMemberSearch("")}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 8,
+                        border: "1px solid var(--border)",
+                        background: "var(--surface2)",
+                        color: "#64748b",
+                        display: "grid",
+                        placeItems: "center",
+                        cursor: "pointer",
+                        flexShrink: 0
+                      }}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="15" y1="9" x2="9" y2="15" />
+                        <line x1="9" y1="9" x2="15" y2="15" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  {/* Member rows */}
+                  <div style={{ maxHeight: 210, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 10 }}>
+                    {teammates
+                      .filter(u => {
+                        const q = groupMemberSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          (u.name || "").toLowerCase().includes(q) ||
+                          (u.designation || u.role || "").toLowerCase().includes(q) ||
+                          (u.online ? "online" : "offline").includes(q)
+                        );
+                      })
+                      .map(u => {
+                        const isSel = selectedMembers.includes(u.id);
+                        return (
+                          <div
+                            key={u.id}
+                            onClick={() => {
+                              setSelectedMembers(prev => {
+                                if (prev.includes(u.id)) return prev.filter(id => id !== u.id);
+                                if (prev.length >= 50) {
+                                  showToast("You can add up to 50 members in a group.", "err");
+                                  return prev;
+                                }
+                                return [...prev, u.id];
+                              });
+                            }}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 10,
+                              padding: "8px 10px",
+                              cursor: "pointer",
+                              background: isSel ? "#eff6ff" : "transparent",
+                              borderBottom: "1px solid var(--border)"
+                            }}
+                          >
+                            <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontSize: 11, fontWeight: 700, overflow: "hidden", flexShrink: 0 }}>
+                              {u.avatar ? (
+                                <img src={resolveMediaUrl(u.avatar)} alt={u.name || ""} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                              ) : (u.name || "U").slice(0, 2).toUpperCase()}
+                            </div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div className="ellipsis" style={{ fontSize: 12.5, fontWeight: 650 }}>
+                                {u.name}
+                                {u.designation || u.role ? (
+                                  <span className="muted" style={{ fontWeight: 400 }}> &bull; {u.designation || u.role}</span>
+                                ) : null}
+                              </div>
+                              <div style={{ fontSize: 11, fontWeight: 600, color: u.online ? "#16a34a" : "#94a3b8" }}>
+                                &bull; {u.online ? "Online" : "Offline"}
+                              </div>
+                            </div>
+                            <div
+                              style={{
+                                width: 18,
+                                height: 18,
+                                borderRadius: "50%",
+                                display: "grid",
+                                placeItems: "center",
+                                fontSize: 11,
+                                fontWeight: 700,
+                                flexShrink: 0,
+                                background: isSel ? "#1d4ed8" : "#ffffff",
+                                color: "#ffffff",
+                                border: isSel ? "none" : "1.5px solid #cbd5e1"
+                              }}
+                            >
+                              {isSel ? "✓" : ""}
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+
+                  {/* Selected Members Summary Tray */}
+                  <div style={{ background: "var(--surface2)", border: "1px solid var(--border)", borderRadius: 10, padding: "8px 10px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, marginBottom: selectedMembers.length ? 6 : 0 }}>
+                      <span style={{ fontWeight: 700 }}>Selected Members: {selectedMembers.length} / 50</span>
+                      {selectedMembers.length > 0 ? (
+                        <button
+                          type="button"
+                          className="link"
+                          style={{ fontSize: 11.5 }}
+                          onClick={() => setSelectedMembers([])}
+                        >
+                          Clear All
+                        </button>
+                      ) : null}
+                    </div>
+                    {selectedMembers.length > 0 ? (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 84, overflowY: "auto" }}>
+                        {selectedMembers.map(id => {
+                          const u = teammates.find(x => Number(x.id) === Number(id));
+                          if (!u) return null;
+                          return (
+                            <span
+                              key={id}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 5,
+                                background: "#ffffff",
+                                border: "1px solid var(--border)",
+                                borderRadius: 999,
+                                padding: "2px 8px 2px 3px",
+                                fontSize: 11.5,
+                                fontWeight: 600
+                              }}
+                            >
+                              <span style={{ width: 18, height: 18, borderRadius: "50%", background: "var(--navy)", color: "#fff", display: "grid", placeItems: "center", fontSize: 9, fontWeight: 700 }}>
+                                {(u.name || "U").slice(0, 2).toUpperCase()}
+                              </span>
+                              {(u.name || "").split(" ")[0]}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedMembers(prev => prev.filter(x => x !== id))}
+                                style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748b", padding: 0, fontSize: 12 }}
+                              >
+                                &times;
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </div>
                   <button className="btn btn-primary" type="submit">Create Group</button>
                 </form>
