@@ -11,14 +11,14 @@
  */
 
 import {useEffect, useRef, useState} from "react";
-import {appStore, emitStoreChange, showToast, showErrorToast} from "../store/appStore.js";
+import {appStore, emitStoreChange, showErrorToast, showToast} from "../store/appStore.js";
 import {API, CONFIG} from "../services/api.js";
 import {Icon} from "../components/Icon.jsx";
-import {canPerform, isAdminUser, formatPlural, formatDateTime, debounce} from "../utils/helpers.js";
+import {canPerform, debounce, formatDateTime, formatPlural, isAdminUser} from "../utils/helpers.js";
 import {navigateToView} from "../routes/navigation.js";
 import {safeRefresh} from "../services/sync.js";
-import {AccessDeniedBox, EmptyStateBox, RolePill, PaginationControls, CopyButton} from "../components/ui.jsx";
-import {openModal, closeModal, ModalFrame, requestCloseModal, confirmBox} from "../components/Modal.jsx";
+import {AccessDeniedBox, CopyButton, EmptyStateBox, PaginationControls, RolePill} from "../components/ui.jsx";
+import {closeModal, confirmBox, ModalFrame, openModal, requestCloseModal} from "../components/Modal.jsx";
 import {useServerData} from "../hooks/useServer.js";
 import {openUserModal} from "../components/forms/UserForm.jsx";
 
@@ -171,7 +171,7 @@ function UserPermissionsSummary({user, permissionsData}) {
                     verticalAlign: "middle"
                 }}
             >
-                <Icon name="key" style={{ width: 13, height: 13, opacity: 0.85 }} />
+                <Icon name="key" style={{width: 13, height: 13, opacity: 0.85}}/>
                 <span>Everything (Super Admin)</span>
             </span>
         );
@@ -189,7 +189,7 @@ function UserPermissionsSummary({user, permissionsData}) {
     const revokedModules = groupPermissionsByModule(revokedKeys, permsList);
 
     return (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <div style={{display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center"}}>
             {grantedModules.map((item) => (
                 <span
                     key={`granted-${item.slug}`}
@@ -207,10 +207,10 @@ function UserPermissionsSummary({user, permissionsData}) {
                     }}
                     title={`${item.module}: ${item.actions.join(", ")}`}
                 >
-                    <Icon name={item.icon} style={{ width: 13, height: 13, flexShrink: 0, opacity: 0.85 }} />
+                    <Icon name={item.icon} style={{width: 13, height: 13, flexShrink: 0, opacity: 0.85}}/>
                     <span>
-                        <strong style={{ fontWeight: 600 }}>{item.module}</strong>{" "}
-                        <span style={{ opacity: 0.9, fontSize: "0.92em" }}>
+                        <strong style={{fontWeight: 600}}>{item.module}</strong>{" "}
+                        <span style={{opacity: 0.9, fontSize: "0.92em"}}>
                             ({item.actions.join(", ")})
                         </span>
                     </span>
@@ -233,10 +233,10 @@ function UserPermissionsSummary({user, permissionsData}) {
                     }}
                     title={`Revoked - ${item.module}: ${item.actions.join(", ")}`}
                 >
-                    <Icon name={item.icon} style={{ width: 13, height: 13, flexShrink: 0, opacity: 0.85 }} />
+                    <Icon name={item.icon} style={{width: 13, height: 13, flexShrink: 0, opacity: 0.85}}/>
                     <span>
-                        <strong style={{ fontWeight: 600 }}>- {item.module}</strong>{" "}
-                        <span style={{ opacity: 0.9, fontSize: "0.92em" }}>
+                        <strong style={{fontWeight: 600}}>- {item.module}</strong>{" "}
+                        <span style={{opacity: 0.9, fontSize: "0.92em"}}>
                             ({item.actions.join(", ")})
                         </span>
                     </span>
@@ -268,8 +268,22 @@ export function Permissions() {
     if (!appStore.admin) {
         appStore.admin = {
             perm: null,
-            audit: { page: 1, mod: "", act: "", u: "", des: "", q: "", from: "", to: "", module: "", actionType: "", user: "", designation: "", open: {} },
-            bin: { status: "deleted", mod: "", module: "" }
+            audit: {
+                page: 1,
+                mod: "",
+                act: "",
+                u: "",
+                des: "",
+                q: "",
+                from: "",
+                to: "",
+                module: "",
+                actionType: "",
+                user: "",
+                designation: "",
+                open: {}
+            },
+            bin: {status: "deleted", mod: "", module: ""}
         };
     }
     appStore.admin.perm = permissionsData;
@@ -369,8 +383,8 @@ export function Permissions() {
                     color: "var(--c-muted, #64748b)"
                 }}
             >
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                    <span style={{ fontWeight: 600, color: "var(--c-text, #1e293b)" }}>Permission Legend:</span>
+                <div style={{display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap"}}>
+                    <span style={{fontWeight: 600, color: "var(--c-text, #1e293b)"}}>Permission Legend:</span>
                     <span
                         className="pill perm-on"
                         style={{
@@ -382,7 +396,7 @@ export function Permissions() {
                             fontSize: 11
                         }}
                     >
-                        <Icon name="check" style={{ width: 12, height: 12 }} />
+                        <Icon name="check" style={{width: 12, height: 12}}/>
                         <span>Module (Actions) Granted</span>
                     </span>
                     <span
@@ -396,29 +410,29 @@ export function Permissions() {
                             fontSize: 11
                         }}
                     >
-                        <Icon name="x" style={{ width: 12, height: 12 }} />
+                        <Icon name="x" style={{width: 12, height: 12}}/>
                         <span>Module (Actions) Revoked</span>
                     </span>
-                    <span className="muted" style={{ fontStyle: "italic" }}>
+                    <span className="muted" style={{fontStyle: "italic"}}>
                         Role defaults: Person inherits standard role privileges
                     </span>
                 </div>
-                <div className="muted" style={{ fontSize: 11.5 }}>
+                <div className="muted" style={{fontSize: 11.5}}>
                     Click <b>Edit</b> to customize module permissions
                 </div>
             </div>
 
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+            <div style={{display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 12}}>
                 <input
                     className="i"
-                    style={{ maxWidth: 260 }}
+                    style={{maxWidth: 260}}
                     placeholder="Filter by name, email, or designation..."
                     value={nameFilter}
                     onChange={e => setNameFilter(e.target.value)}
                 />
                 <select
                     className="i"
-                    style={{ maxWidth: 180 }}
+                    style={{maxWidth: 180}}
                     value={roleFilter}
                     onChange={e => setRoleFilter(e.target.value)}
                 >
@@ -463,69 +477,69 @@ export function Permissions() {
                             if (!filtered.length) {
                                 return (
                                     <tr>
-                                        <td colSpan={4} className="muted" style={{ textAlign: "center", padding: 24 }}>
+                                        <td colSpan={4} className="muted" style={{textAlign: "center", padding: 24}}>
                                             No matching users found
                                         </td>
                                     </tr>
                                 );
                             }
                             return filtered.map((user) => (
-                            <tr key={user.id}>
-                                <td>
-                                    <div className="strong">{user.name}</div>
-                                    <div className="muted" style={{fontSize: 11.6}}>
-                                        {user.email}
-                                        {user.designation ? ` · ${user.designation}` : ""}
-                                        {user.status !== "Active" ? ` · ${user.status}` : ""}
-                                    </div>
-                                </td>
-                                <td>
-                                    <RolePill role={user.role}/>
-                                    {user.superAdmin && (
-                                        <>
-                                            {" "}
-                                            <span className="role-pill rp-admin">Super Admin</span>
-                                        </>
-                                    )}
-                                </td>
-                                <td style={{maxWidth: 440}}>
-                                    <UserPermissionsSummary user={user} permissionsData={permissionsData}/>
-                                </td>
-                                <td>
-                                    <div className="row-actions">
-                                        {!user.superAdmin && (
-                                            <button
-                                                className="btn btn-ghost btn-sm"
-                                                data-permedit={user.id}
-                                                onClick={() => openModal(<PermissionEditorModal
-                                                    permissionsData={permissionsData} targetUser={user}
-                                                    reloadPermissions={reloadPermissions}/>)}
-                                            >
-                                                <Icon name={user.editable ? "edit" : "eye"}/>
-                                                {user.editable ? " Permissions" : " View"}
-                                            </button>
+                                <tr key={user.id}>
+                                    <td>
+                                        <div className="strong">{user.name}</div>
+                                        <div className="muted" style={{fontSize: 11.6}}>
+                                            {user.email}
+                                            {user.designation ? ` · ${user.designation}` : ""}
+                                            {user.status !== "Active" ? ` · ${user.status}` : ""}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <RolePill role={user.role}/>
+                                        {user.superAdmin && (
+                                            <>
+                                                {" "}
+                                                <span className="role-pill rp-admin">Super Admin</span>
+                                            </>
                                         )}
-                                        {isSuperAdmin && user.role === "Admin" && user.id !== appStore.currentUser.id && (
-                                            <button className="btn btn-ghost btn-sm" data-supertoggle={user.id}
-                                                    onClick={() => handleToggleSuperAdmin(user)}>
-                                                {user.superAdmin ? "Remove Super Admin" : "Make Super Admin"}
-                                            </button>
-                                        )}
-                                        {isSuperAdmin && !user.superAdmin && user.id !== appStore.currentUser.id && (
-                                            <button
-                                                className="btn btn-ghost btn-sm"
-                                                data-rolechange={user.id}
-                                                onClick={() => openModal(<RoleChangeModal
-                                                    permissionsData={permissionsData} targetUser={user}
-                                                    reloadPermissions={reloadPermissions}/>)}
-                                            >
-                                                Change role
-                                            </button>
-                                        )}
-                                    </div>
-                                </td>
-                            </tr>
-                        ));
+                                    </td>
+                                    <td style={{maxWidth: 440}}>
+                                        <UserPermissionsSummary user={user} permissionsData={permissionsData}/>
+                                    </td>
+                                    <td>
+                                        <div className="row-actions">
+                                            {!user.superAdmin && (
+                                                <button
+                                                    className="btn btn-ghost btn-sm"
+                                                    data-permedit={user.id}
+                                                    onClick={() => openModal(<PermissionEditorModal
+                                                        permissionsData={permissionsData} targetUser={user}
+                                                        reloadPermissions={reloadPermissions}/>)}
+                                                >
+                                                    <Icon name={user.editable ? "edit" : "eye"}/>
+                                                    {user.editable ? " Permissions" : " View"}
+                                                </button>
+                                            )}
+                                            {isSuperAdmin && user.role === "Admin" && user.id !== appStore.currentUser.id && (
+                                                <button className="btn btn-ghost btn-sm" data-supertoggle={user.id}
+                                                        onClick={() => handleToggleSuperAdmin(user)}>
+                                                    {user.superAdmin ? "Remove Super Admin" : "Make Super Admin"}
+                                                </button>
+                                            )}
+                                            {isSuperAdmin && !user.superAdmin && user.id !== appStore.currentUser.id && (
+                                                <button
+                                                    className="btn btn-ghost btn-sm"
+                                                    data-rolechange={user.id}
+                                                    onClick={() => openModal(<RoleChangeModal
+                                                        permissionsData={permissionsData} targetUser={user}
+                                                        reloadPermissions={reloadPermissions}/>)}
+                                                >
+                                                    Change role
+                                                </button>
+                                            )}
+                                        </div>
+                                    </td>
+                                </tr>
+                            ));
                         })()}
                         </tbody>
                     </table>
@@ -579,7 +593,8 @@ function RoleChangeModal({permissionsData, targetUser, reloadPermissions}) {
         >
             <div className="field">
                 <label>Role</label>
-                <select id="rcRole" className="i" value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
+                <select id="rcRole" className="i" value={selectedRole}
+                        onChange={(e) => setSelectedRole(e.target.value)}>
                     {["Admin", "Manager", "Employee"].map((roleName) => {
                         const limitInfo = roleLimits[roleName];
                         const isAtLimit = limitInfo && roleName !== targetUser.role && limitInfo.used >= limitInfo.max;
@@ -698,111 +713,111 @@ function PermissionEditorModal({permissionsData, targetUser, reloadPermissions})
         });
     };
 
-const MODULE_APPLICABLE_ACTIONS = {
-    "Dashboard": ["View"],
-    "My Tasks": ["View", "Add", "Edit", "Delete"],
-    "Assigned By Me": ["View", "Add", "Edit", "Delete"],
-    "Task Board": ["View", "Add", "Edit", "Delete"],
-    "Calendar": ["View", "Edit", "Delete"],
-    "Messages": ["View", "Add"],
-    "All Tasks": ["View", "Add", "Edit", "Delete"],
-    "Team Tasks": ["View"],
-    "Members": ["View", "Add", "Edit", "Delete"],
-    "Projects": ["View", "Add", "Edit", "Delete"],
-    "Sales Pipeline": ["View", "Add", "Edit", "Delete"],
-    "Reports": ["View"],
-    "Password Resets": ["View", "Edit"],
-    "Audit Log": ["View"],
-    "Recycle Bin": ["View", "Add", "Delete"],
-    "Permissions": ["View", "Edit"],
-    "Notifications": ["View", "Edit"],
-    "Settings": ["View", "Edit"],
-};
+    const MODULE_APPLICABLE_ACTIONS = {
+        "Dashboard": ["View"],
+        "My Tasks": ["View", "Add", "Edit", "Delete"],
+        "Assigned By Me": ["View", "Add", "Edit", "Delete"],
+        "Task Board": ["View", "Add", "Edit", "Delete"],
+        "Calendar": ["View", "Edit", "Delete"],
+        "Messages": ["View", "Add"],
+        "All Tasks": ["View", "Add", "Edit", "Delete"],
+        "Team Tasks": ["View"],
+        "Members": ["View", "Add", "Edit", "Delete"],
+        "Projects": ["View", "Add", "Edit", "Delete"],
+        "Sales Pipeline": ["View", "Add", "Edit", "Delete"],
+        "Reports": ["View"],
+        "Password Resets": ["View", "Edit"],
+        "Audit Log": ["View"],
+        "Recycle Bin": ["View", "Add", "Delete"],
+        "Permissions": ["View", "Edit"],
+        "Notifications": ["View", "Edit"],
+        "Settings": ["View", "Edit"],
+    };
 
-const ACTION_TOOLTIP_FALLBACKS = {
-    "Dashboard": {View: "View KPI overview on the Dashboard"},
-    "My Tasks": {
-        View: "View My Tasks in sidebar and open the page",
-        Add: "Create new tasks (+ Create Task)",
-        Edit: "Edit tasks, change status, checklists, comments & upload attachments",
-        Delete: "Delete tasks and attachments",
-    },
-    "Assigned By Me": {
-        View: "View Assigned By Me in sidebar and open the page",
-        Add: "Create and assign new tasks",
-        Edit: "Edit tasks you assigned and change their status",
-        Delete: "Delete tasks you created",
-    },
-    "Task Board": {
-        View: "View Task Board (Kanban) in sidebar and open the page",
-        Add: "Quick-add tasks directly from board columns",
-        Edit: "Drag and drop cards between columns to change status",
-        Delete: "Delete tasks from the board modal",
-    },
-    "Calendar": {
-        View: "View Calendar in sidebar and see task deadlines",
-        Edit: "Edit task details from the calendar modal",
-        Delete: "Delete tasks from the calendar modal",
-    },
-    "Messages": {
-        View: "View Messages in sidebar and read chats",
-        Add: "Send messages in 1-on-1 & group chats",
-    },
-    "All Tasks": {
-        View: "View All Tasks across the workspace",
-        Add: "Create new tasks (+ Create Task)",
-        Edit: "Edit tasks (subject to ownership/admin rules)",
-        Delete: "Delete tasks (subject to creator/admin rules)",
-    },
-    "Team Tasks": {View: "View Team Tasks workload distribution"},
-    "Members": {
-        View: "View Members in sidebar and team directory",
-        Add: "Add new team members (+ Add Member)",
-        Edit: "Edit member profiles, roles, or departments",
-        Delete: "Remove team members",
-    },
-    "Projects": {
-        View: "View Projects in sidebar and project list",
-        Add: "Create new projects (+ New Project)",
-        Edit: "Edit project details, status, and members",
-        Delete: "Delete projects",
-    },
-    "Sales Pipeline": {
-        View: "View Sales Pipeline in sidebar and deals",
-        Add: "Create new deals (+ New Deal)",
-        Edit: "Edit deal details and move stages",
-        Delete: "Delete deals",
-    },
-    "Reports": {View: "View Reports & analytics charts"},
-    "Password Resets": {
-        View: "View Password Reset requests in sidebar",
-        Edit: "Approve and reset user passwords",
-    },
-    "Audit Log": {View: "View Audit Log of system changes"},
-    "Recycle Bin": {
-        View: "View Recycle Bin in sidebar and deleted items",
-        Add: "Restore soft-deleted records",
-        Delete: "Permanently purge records from Recycle Bin",
-    },
-    "Permissions": {
-        View: "View Permissions Matrix",
-        Edit: "Modify and save user permissions",
-    },
-    "Notifications": {
-        View: "View Notifications page",
-        Edit: "Mark notifications as read",
-    },
-    "Settings": {
-        View: "View Settings page",
-        Edit: "Update avatar, password, and notification preferences",
-    },
-};
+    const ACTION_TOOLTIP_FALLBACKS = {
+        "Dashboard": {View: "View KPI overview on the Dashboard"},
+        "My Tasks": {
+            View: "View My Tasks in sidebar and open the page",
+            Add: "Create new tasks (+ Create Task)",
+            Edit: "Edit tasks, change status, checklists, comments & upload attachments",
+            Delete: "Delete tasks and attachments",
+        },
+        "Assigned By Me": {
+            View: "View Assigned By Me in sidebar and open the page",
+            Add: "Create and assign new tasks",
+            Edit: "Edit tasks you assigned and change their status",
+            Delete: "Delete tasks you created",
+        },
+        "Task Board": {
+            View: "View Task Board (Kanban) in sidebar and open the page",
+            Add: "Quick-add tasks directly from board columns",
+            Edit: "Drag and drop cards between columns to change status",
+            Delete: "Delete tasks from the board modal",
+        },
+        "Calendar": {
+            View: "View Calendar in sidebar and see task deadlines",
+            Edit: "Edit task details from the calendar modal",
+            Delete: "Delete tasks from the calendar modal",
+        },
+        "Messages": {
+            View: "View Messages in sidebar and read chats",
+            Add: "Send messages in 1-on-1 & group chats",
+        },
+        "All Tasks": {
+            View: "View All Tasks across the workspace",
+            Add: "Create new tasks (+ Create Task)",
+            Edit: "Edit tasks (subject to ownership/admin rules)",
+            Delete: "Delete tasks (subject to creator/admin rules)",
+        },
+        "Team Tasks": {View: "View Team Tasks workload distribution"},
+        "Members": {
+            View: "View Members in sidebar and team directory",
+            Add: "Add new team members (+ Add Member)",
+            Edit: "Edit member profiles, roles, or departments",
+            Delete: "Remove team members",
+        },
+        "Projects": {
+            View: "View Projects in sidebar and project list",
+            Add: "Create new projects (+ New Project)",
+            Edit: "Edit project details, status, and members",
+            Delete: "Delete projects",
+        },
+        "Sales Pipeline": {
+            View: "View Sales Pipeline in sidebar and deals",
+            Add: "Create new deals (+ New Deal)",
+            Edit: "Edit deal details and move stages",
+            Delete: "Delete deals",
+        },
+        "Reports": {View: "View Reports & analytics charts"},
+        "Password Resets": {
+            View: "View Password Reset requests in sidebar",
+            Edit: "Approve and reset user passwords",
+        },
+        "Audit Log": {View: "View Audit Log of system changes"},
+        "Recycle Bin": {
+            View: "View Recycle Bin in sidebar and deleted items",
+            Add: "Restore soft-deleted records",
+            Delete: "Permanently purge records from Recycle Bin",
+        },
+        "Permissions": {
+            View: "View Permissions Matrix",
+            Edit: "Modify and save user permissions",
+        },
+        "Notifications": {
+            View: "View Notifications page",
+            Edit: "Mark notifications as read",
+        },
+        "Settings": {
+            View: "View Settings page",
+            Edit: "Update avatar, password, and notification preferences",
+        },
+    };
 
-function getPermissionTooltip(permission, isDefaultOn) {
-    const modHelp = ACTION_TOOLTIP_FALLBACKS[permission.module]?.[permission.label];
-    const base = permission.help || modHelp || `${permission.label} access for ${permission.module}`;
-    return `${base} (${isDefaultOn ? "role default: on" : "role default: off"})`;
-}
+    function getPermissionTooltip(permission, isDefaultOn) {
+        const modHelp = ACTION_TOOLTIP_FALLBACKS[permission.module]?.[permission.label];
+        const base = permission.help || modHelp || `${permission.label} access for ${permission.module}`;
+        return `${base} (${isDefaultOn ? "role default: on" : "role default: off"})`;
+    }
 
     const PermissionCheckboxCell = ({permission}) => {
         if (!permission) {
@@ -1181,8 +1196,8 @@ function AuditDiffValue({value}) {
         return (
             <div>
                 {parsedValue.map((item, idx) => (
-                    <div key={idx} style={{ margin: "2px 0" }}>
-                        {typeof item === "object" ? <AuditDiffValue value={item} /> : String(item)}
+                    <div key={idx} style={{margin: "2px 0"}}>
+                        {typeof item === "object" ? <AuditDiffValue value={item}/> : String(item)}
                     </div>
                 ))}
             </div>
@@ -1199,8 +1214,8 @@ function AuditDiffValue({value}) {
         const rawVal = parsedValue[key];
         const val = tryParseJson(rawVal);
         return (
-            <div key={key} style={{ margin: "2px 0" }}>
-                <span className="muted" style={{ fontWeight: 600 }}>{formatAuditFieldLabel(key)}:</span>{" "}
+            <div key={key} style={{margin: "2px 0"}}>
+                <span className="muted" style={{fontWeight: 600}}>{formatAuditFieldLabel(key)}:</span>{" "}
                 {formatAuditFieldValue(key, val)}
             </div>
         );
@@ -1214,12 +1229,40 @@ export function Audit() {
     if (!appStore.admin) {
         appStore.admin = {
             perm: null,
-            audit: { page: 1, mod: "", act: "", u: "", des: "", q: "", from: "", to: "", module: "", actionType: "", user: "", designation: "", open: {} },
-            bin: { status: "deleted", mod: "", module: "" }
+            audit: {
+                page: 1,
+                mod: "",
+                act: "",
+                u: "",
+                des: "",
+                q: "",
+                from: "",
+                to: "",
+                module: "",
+                actionType: "",
+                user: "",
+                designation: "",
+                open: {}
+            },
+            bin: {status: "deleted", mod: "", module: ""}
         };
     }
     if (!appStore.admin.audit) {
-        appStore.admin.audit = { page: 1, mod: "", act: "", u: "", des: "", q: "", from: "", to: "", module: "", actionType: "", user: "", designation: "", open: {} };
+        appStore.admin.audit = {
+            page: 1,
+            mod: "",
+            act: "",
+            u: "",
+            des: "",
+            q: "",
+            from: "",
+            to: "",
+            module: "",
+            actionType: "",
+            user: "",
+            designation: "",
+            open: {}
+        };
     }
     const auditFilters = appStore.admin.audit;
     const [searchQuery, setSearchQuery] = useState(auditFilters.q || "");
@@ -1416,88 +1459,97 @@ export function Audit() {
                                                 <div className={`audit-collapse${isExpanded ? " open" : ""}`}>
                                                     <div className="audit-collapse-inner">
                                                         {(() => {
-                                                const parseObj = (v) => {
-                                                    if (v && typeof v === "object") return v;
-                                                    if (typeof v === "string") {
-                                                        try {
-                                                            const parsed = JSON.parse(v);
-                                                            return parsed && typeof parsed === "object" ? parsed : null;
-                                                        } catch {
-                                                            return null;
-                                                        }
-                                                    }
-                                                    return null;
-                                                };
-                                                const oldObj = row.action === "permissions_changed" ? parseObj(row.old_value) : null;
-                                                const newObj = row.action === "permissions_changed" ? parseObj(row.new_value) : null;
-                                                if (row.action === "permissions_changed" && (oldObj || newObj)) {
-                                                    return (
-                                                        <div className="perm-audit-diff">
-                                                            {Array.from(new Set([
-                                                                ...Object.keys(oldObj || {}),
-                                                                ...Object.keys(newObj || {}),
-                                                            ])).map((slug) => {
-                                                                const before = oldObj?.[slug] || {};
-                                                                const after = newObj?.[slug] || {};
-                                                                const actions = ["view", "add", "edit", "delete"];
-                                                                const MODULE_DISPLAY_LABELS = {
-                                                                    chat: "Messages",
-                                                                    password_reset_request: "Password Resets",
-                                                                };
-                                                                const label = MODULE_DISPLAY_LABELS[slug] || slug.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-                                                                const added = actions.filter((a) => !before[a] && after[a]);
-                                                                const removed = actions.filter((a) => before[a] && !after[a]);
+                                                            const parseObj = (v) => {
+                                                                if (v && typeof v === "object") return v;
+                                                                if (typeof v === "string") {
+                                                                    try {
+                                                                        const parsed = JSON.parse(v);
+                                                                        return parsed && typeof parsed === "object" ? parsed : null;
+                                                                    } catch {
+                                                                        return null;
+                                                                    }
+                                                                }
+                                                                return null;
+                                                            };
+                                                            const oldObj = row.action === "permissions_changed" ? parseObj(row.old_value) : null;
+                                                            const newObj = row.action === "permissions_changed" ? parseObj(row.new_value) : null;
+                                                            if (row.action === "permissions_changed" && (oldObj || newObj)) {
                                                                 return (
-                                                                    <div key={slug} className="perm-audit-card">
-                                                                        <div className="perm-audit-head">
-                                                                            <span className="perm-audit-mod">{label}</span>
-                                                                            <span className="perm-audit-badges">
+                                                                    <div className="perm-audit-diff">
+                                                                        {Array.from(new Set([
+                                                                            ...Object.keys(oldObj || {}),
+                                                                            ...Object.keys(newObj || {}),
+                                                                        ])).map((slug) => {
+                                                                            const before = oldObj?.[slug] || {};
+                                                                            const after = newObj?.[slug] || {};
+                                                                            const actions = ["view", "add", "edit", "delete"];
+                                                                            const MODULE_DISPLAY_LABELS = {
+                                                                                chat: "Messages",
+                                                                                password_reset_request: "Password Resets",
+                                                                            };
+                                                                            const label = MODULE_DISPLAY_LABELS[slug] || slug.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+                                                                            const added = actions.filter((a) => !before[a] && after[a]);
+                                                                            const removed = actions.filter((a) => before[a] && !after[a]);
+                                                                            return (
+                                                                                <div key={slug}
+                                                                                     className="perm-audit-card">
+                                                                                    <div className="perm-audit-head">
+                                                                                        <span
+                                                                                            className="perm-audit-mod">{label}</span>
+                                                                                        <span
+                                                                                            className="perm-audit-badges">
                                                                                 {added.map((a) => (
-                                                                                    <span key={`+${a}`} className="perm-pill-add">
+                                                                                    <span key={`+${a}`}
+                                                                                          className="perm-pill-add">
                                                                                         + {a.charAt(0).toUpperCase() + a.slice(1)}
                                                                                     </span>
                                                                                 ))}
-                                                                                {removed.map((a) => (
-                                                                                    <span key={`-${a}`} className="perm-pill-rem">
+                                                                                            {removed.map((a) => (
+                                                                                                <span key={`-${a}`}
+                                                                                                      className="perm-pill-rem">
                                                                                         &minus; {a.charAt(0).toUpperCase() + a.slice(1)}
                                                                                     </span>
-                                                                                ))}
+                                                                                            ))}
                                                                             </span>
-                                                                        </div>
-                                                                        <div className="perm-audit-row">
-                                                                            <span className="perm-audit-lbl">Before:</span>
-                                                                            {actions.map((a) => (
-                                                                                <span key={a} className={`perm-flag ${before[a] ? "on" : "off"}`}>
+                                                                                    </div>
+                                                                                    <div className="perm-audit-row">
+                                                                                        <span
+                                                                                            className="perm-audit-lbl">Before:</span>
+                                                                                        {actions.map((a) => (
+                                                                                            <span key={a}
+                                                                                                  className={`perm-flag ${before[a] ? "on" : "off"}`}>
                                                                                     {a.charAt(0).toUpperCase() + a.slice(1)}: {before[a] ? "On" : "Off"}
                                                                                 </span>
-                                                                            ))}
-                                                                        </div>
-                                                                        <div className="perm-audit-row">
-                                                                            <span className="perm-audit-lbl">After:</span>
-                                                                            {actions.map((a) => (
-                                                                                <span key={a} className={`perm-flag ${after[a] ? "on" : "off"}`}>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                    <div className="perm-audit-row">
+                                                                                        <span
+                                                                                            className="perm-audit-lbl">After:</span>
+                                                                                        {actions.map((a) => (
+                                                                                            <span key={a}
+                                                                                                  className={`perm-flag ${after[a] ? "on" : "off"}`}>
                                                                                     {a.charAt(0).toUpperCase() + a.slice(1)}: {after[a] ? "On" : "Off"}
                                                                                 </span>
-                                                                            ))}
-                                                                        </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                </div>
+                                                                            );
+                                                                        })}
                                                                     </div>
                                                                 );
-                                                            })}
-                                                        </div>
-                                                    );
-                                                }
-                                                return (
-                                                    <div className="audit-diff">
-                                                        <div>
-                                                            <div className="k">Before</div>
-                                                            <AuditDiffValue value={row.old_value}/>
-                                                        </div>
-                                                        <div>
-                                                            <div className="k">After</div>
-                                                            <AuditDiffValue value={row.new_value}/>
-                                                        </div>
-                                                    </div>
-                                                        );
+                                                            }
+                                                            return (
+                                                                <div className="audit-diff">
+                                                                    <div>
+                                                                        <div className="k">Before</div>
+                                                                        <AuditDiffValue value={row.old_value}/>
+                                                                    </div>
+                                                                    <div>
+                                                                        <div className="k">After</div>
+                                                                        <AuditDiffValue value={row.new_value}/>
+                                                                    </div>
+                                                                </div>
+                                                            );
                                                         })()}
                                                     </div>
                                                 </div>
@@ -1549,12 +1601,26 @@ export function Recycle() {
     if (!appStore.admin) {
         appStore.admin = {
             perm: null,
-            audit: { page: 1, mod: "", act: "", u: "", des: "", q: "", from: "", to: "", module: "", actionType: "", user: "", designation: "", open: {} },
-            bin: { status: "deleted", mod: "", module: "" }
+            audit: {
+                page: 1,
+                mod: "",
+                act: "",
+                u: "",
+                des: "",
+                q: "",
+                from: "",
+                to: "",
+                module: "",
+                actionType: "",
+                user: "",
+                designation: "",
+                open: {}
+            },
+            bin: {status: "deleted", mod: "", module: ""}
         };
     }
     if (!appStore.admin.bin) {
-        appStore.admin.bin = { status: "deleted", mod: "", module: "" };
+        appStore.admin.bin = {status: "deleted", mod: "", module: ""};
     }
     const binFilters = appStore.admin.bin;
     const [recycleData, fetchError, reloadRecycleBin] = useServerData(

@@ -131,18 +131,25 @@ export function Members() {
                 ) : null}
             </div>
 
-            <div className="card" style={{ padding: "10px 12px", marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+            <div className="card" style={{
+                padding: "10px 12px",
+                marginBottom: 14,
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 10,
+                alignItems: "center"
+            }}>
                 <input
                     type="text"
                     className="i"
-                    style={{ flex: "1 1 220px", minWidth: 180 }}
+                    style={{flex: "1 1 220px", minWidth: 180}}
                     placeholder="Search by name or email..."
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                 />
                 <select
                     className="i"
-                    style={{ width: "auto", minWidth: 140 }}
+                    style={{width: "auto", minWidth: 140}}
                     value={roleFilter}
                     onChange={e => setRoleFilter(e.target.value)}
                 >
@@ -153,7 +160,7 @@ export function Members() {
                 </select>
                 <select
                     className="i"
-                    style={{ width: "auto", minWidth: 140 }}
+                    style={{width: "auto", minWidth: 140}}
                     value={statusFilter}
                     onChange={e => setStatusFilter(e.target.value)}
                 >
@@ -184,30 +191,30 @@ export function Members() {
                     subtitle="Try adjusting your name, email, role, or status filter."
                 />
             ) : (
-            <div className="grid-3">
-                {filteredMembers.map(memberUser => {
-                    const workload = getUserWorkloadMetrics(memberUser.id);
-                    const contactInfo = [memberUser.phone, memberUser.city].filter(Boolean).join(" · ");
-                    const managerUser = memberUser.reportsTo ? getUserById(memberUser.reportsTo) : null;
+                <div className="grid-3">
+                    {filteredMembers.map(memberUser => {
+                        const workload = getUserWorkloadMetrics(memberUser.id);
+                        const contactInfo = [memberUser.phone, memberUser.city].filter(Boolean).join(" · ");
+                        const managerUser = memberUser.reportsTo ? getUserById(memberUser.reportsTo) : null;
 
-                    return (
-                        <div
-                            key={memberUser.id}
-                            className="card clickable"
-                            data-user={memberUser.id}
-                            style={{padding: "17px 18px"}}
-                            onClick={() => navigateToDetail("user", memberUser.id)}
-                        >
-                            <div style={{display: "flex", alignItems: "center", gap: 12, marginBottom: 13}}>
-                                <Avatar user={memberUser} className="lg" isOnline={Boolean(memberUser.online)}/>
-                                <div style={{minWidth: 0, flex: 1}}>
-                                    <div style={{
-                                        fontSize: 15,
-                                        fontWeight: 670,
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "space-between"
-                                    }}>
+                        return (
+                            <div
+                                key={memberUser.id}
+                                className="card clickable"
+                                data-user={memberUser.id}
+                                style={{padding: "17px 18px"}}
+                                onClick={() => navigateToDetail("user", memberUser.id)}
+                            >
+                                <div style={{display: "flex", alignItems: "center", gap: 12, marginBottom: 13}}>
+                                    <Avatar user={memberUser} className="lg" isOnline={Boolean(memberUser.online)}/>
+                                    <div style={{minWidth: 0, flex: 1}}>
+                                        <div style={{
+                                            fontSize: 15,
+                                            fontWeight: 670,
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "space-between"
+                                        }}>
                     <span>
                       {memberUser.name}
                         {memberUser.id === currentUserId ? (
@@ -219,70 +226,70 @@ export function Members() {
                             </>
                         ) : null}
                     </span>
-                                        {can.editUser(memberUser) || (memberUser.id === appStore.currentUser?.id && isCurrentUserAdmin()) ? (
-                                            <button
-                                                className="btn btn-ghost btn-xs"
-                                                style={{padding: "2px 8px"}}
-                                                title="Edit user"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    openUser(memberUser.id);
-                                                }}
-                                            >
-                                                <Icon name="edit"/> Edit
-                                            </button>
-                                        ) : null}
-                                    </div>
-                                    <div className="muted" style={{fontSize: 12.1}}>
-                                        {[memberUser.designation, memberUser.dept].filter(Boolean).join(" · ")}
-                                    </div>
-                                    <div style={{marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap"}}>
-                                        <UserStatusBadge user={memberUser}/>
-                                        <RolePill role={memberUser.role}/>
-                                        {memberUser.superAdmin ? (
-                                            <span className="role-pill rp-admin">Super Admin</span>
-                                        ) : null}
+                                            {can.editUser(memberUser) || (memberUser.id === appStore.currentUser?.id && isCurrentUserAdmin()) ? (
+                                                <button
+                                                    className="btn btn-ghost btn-xs"
+                                                    style={{padding: "2px 8px"}}
+                                                    title="Edit user"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        openUser(memberUser.id);
+                                                    }}
+                                                >
+                                                    <Icon name="edit"/> Edit
+                                                </button>
+                                            ) : null}
+                                        </div>
+                                        <div className="muted" style={{fontSize: 12.1}}>
+                                            {[memberUser.designation, memberUser.dept].filter(Boolean).join(" · ")}
+                                        </div>
+                                        <div style={{marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap"}}>
+                                            <UserStatusBadge user={memberUser}/>
+                                            <RolePill role={memberUser.role}/>
+                                            {memberUser.superAdmin ? (
+                                                <span className="role-pill rp-admin">Super Admin</span>
+                                            ) : null}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div
-                                style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: 6,
-                                    fontSize: 12.1,
-                                    color: "var(--text2)"
-                                }}
-                            >
-                                {memberUser.email ? <div className="ellipsis">{memberUser.email}</div> : null}
-                                {contactInfo ? <div>{contactInfo}</div> : null}
-                                <div className="muted">
-                                    Reports to: {managerUser ? managerUser.name : "nobody (top level)"}
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        flexDirection: "column",
+                                        gap: 6,
+                                        fontSize: 12.1,
+                                        color: "var(--text2)"
+                                    }}
+                                >
+                                    {memberUser.email ? <div className="ellipsis">{memberUser.email}</div> : null}
+                                    {contactInfo ? <div>{contactInfo}</div> : null}
+                                    <div className="muted">
+                                        Reports to: {managerUser ? managerUser.name : "nobody (top level)"}
+                                    </div>
+                                </div>
+
+                                <div className="divider" style={{margin: "13px 0"}}/>
+
+                                <div className="progress-row">
+                                    <span>Current load</span>
+                                    <b>{workload.open.length} open</b>
+                                </div>
+                                <div className="bar" style={{height: 6}}>
+                                    <i style={{width: `${Math.min(100, workload.open.length * 12)}%`}}/>
+                                </div>
+
+                                <div style={{display: "flex", gap: 7, marginTop: 12, flexWrap: "wrap"}}>
+                                    <span className="pill">{workload.done.length + workload.oldDone} completed</span>
+                                    <span className="pill">{workload.hours}h assigned</span>
+                                    {workload.late.length ? (
+                                        <span className="badge b-red">{workload.late.length} late</span>
+                                    ) : null}
                                 </div>
                             </div>
-
-                            <div className="divider" style={{margin: "13px 0"}}/>
-
-                            <div className="progress-row">
-                                <span>Current load</span>
-                                <b>{workload.open.length} open</b>
-                            </div>
-                            <div className="bar" style={{height: 6}}>
-                                <i style={{width: `${Math.min(100, workload.open.length * 12)}%`}}/>
-                            </div>
-
-                            <div style={{display: "flex", gap: 7, marginTop: 12, flexWrap: "wrap"}}>
-                                <span className="pill">{workload.done.length + workload.oldDone} completed</span>
-                                <span className="pill">{workload.hours}h assigned</span>
-                                {workload.late.length ? (
-                                    <span className="badge b-red">{workload.late.length} late</span>
-                                ) : null}
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+                        );
+                    })}
+                </div>
             )}
         </>
     );
