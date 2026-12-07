@@ -51,7 +51,8 @@ import {
     Badge,
     EmptyStateBox,
     ScopeSegmentedControl,
-    TaskTable
+    TaskTable,
+    PaginationControls
 } from "../components/ui.jsx";
 import {askDeleteTask, openTask} from "../components/forms/TaskForm.jsx";
 
@@ -95,7 +96,10 @@ function getTaskListTabs() {
     ];
 }
 
+const TASKS_PER_PAGE = 25;
+
 export function TaskList({scope}) {
+    const [taskPage, setTaskPage] = useState(1);
     const taskFilters = appStore.taskFilters;
     const currentUser = appStore.currentUser;
     const [searchInputText, setSearchInputText] = useState(taskFilters.searchQuery);
@@ -277,7 +281,7 @@ export function TaskList({scope}) {
                 </div>
 
                 <TaskTable
-                    list={sortTasks(filteredTasks)}
+                    list={sortTasks(filteredTasks).slice((taskPage - 1) * TASKS_PER_PAGE, taskPage * TASKS_PER_PAGE)}
                     opts={{
                         emptyTitle: isAnyFilterActive ? "No tasks match these filters" : "No tasks here yet",
                         emptySub: isAnyFilterActive ? "Try clearing the filters" : "Use Create Task to add one"
@@ -285,6 +289,21 @@ export function TaskList({scope}) {
                     onEdit={taskId => openTask(taskId)}
                     onDel={askDeleteTask}
                 />
+                {filteredTasks.length > TASKS_PER_PAGE ? (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderTop: "1px solid var(--border)" }}>
+                        <span className="muted" style={{ fontSize: 12.5 }}>
+                            Showing {(taskPage - 1) * TASKS_PER_PAGE + 1}–{Math.min(taskPage * TASKS_PER_PAGE, filteredTasks.length)} of {filteredTasks.length}
+                        </span>
+                        <PaginationControls
+                            page={taskPage}
+                            pages={Math.ceil(filteredTasks.length / TASKS_PER_PAGE)}
+                            onPage={(nextPage) => {
+                                setTaskPage(nextPage);
+                                window.scrollTo(0, 0);
+                            }}
+                        />
+                    </div>
+                ) : null}
             </div>
         </>
     );

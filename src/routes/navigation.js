@@ -37,7 +37,7 @@ export const VIEWS = {
   },
   teamtasks: {
     label: "Team Workload",
-    icon: "team",
+    icon: "workload",
     sub: "Assigned, pending, in progress, completed and overdue work",
     allow: () => canViewModule("team_tasks") || can.workload()
   },
@@ -108,7 +108,7 @@ export const VIEWS = {
   },
   pwresets: {
     label: "Password Resets",
-    icon: "key",
+    icon: "pwreset",
     sub: "Forgot-password requests waiting for an Admin",
     allow: () => isCurrentUserAdmin() && canViewModule("password_reset_request")
   },

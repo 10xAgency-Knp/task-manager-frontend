@@ -9,6 +9,7 @@ import {getActiveUsers} from "../utils/helpers.js";
 import {Icon} from "../components/Icon.jsx";
 import {closeModal, ModalFrame, openModal} from "../components/Modal.jsx";
 import ChatEmptyState from "../components/chatEmptyState.jsx";
+import {MessagesListSkeleton, MessagesThreadSkeleton} from "../components/Skeletons.jsx";
 
 function formatDayLabel(iso) {
     if (!iso) return "";
@@ -621,7 +622,7 @@ export function Messages() {
 
                 <div style={{flex: 1, overflowY: "auto", padding: 8}}>
                     {loadingConvs ? (
-                        <div className="muted" style={{padding: 16, fontSize: 12.5}}>Loading conversations...</div>
+                        <MessagesListSkeleton />
                     ) : !filteredConvs.length ? (
                         <div className="muted" style={{padding: 16, fontSize: 12.5}}>No conversations yet. Click + to
                             start.</div>
@@ -876,7 +877,7 @@ export function Messages() {
                             gap: 12
                         }}>
                             {loadingMsgs ? (
-                                <div className="muted" style={{fontSize: 12.5}}>Loading messages...</div>
+                                <MessagesThreadSkeleton />
                             ) : messages.length === 0 && !threadSearch.trim() ? (
                                 <div className="chat-wave-wrap">
                                     <button

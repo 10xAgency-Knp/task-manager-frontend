@@ -14,3 +14,9 @@ const rootContainer = document.getElementById("root");
 const reactRoot = createRoot(rootContainer);
 
 reactRoot.render(<RouterProvider router={router} future={{ v7_startTransition: true }} />);
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}

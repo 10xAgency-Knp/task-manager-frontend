@@ -23,7 +23,16 @@ export default defineConfig({
       }
     }
   },
-  build: { chunkSizeWarningLimit: 900 },
+  build: {
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ["react", "react-dom", "react-router-dom", "axios"]
+        }
+      }
+    }
+  },
   resolve: {
     alias: {
       react: path.resolve(__dirname, './node_modules/react'),

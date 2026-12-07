@@ -4,13 +4,14 @@
  * Directs between authentication screens (Login, Forgot Password, Reset Password, Force Password Change)
  * and the authenticated CRM Workspace Shell Layout. Renders global overlays (modals and toasts).
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Outlet, useLocation, useMatches } from "react-router-dom";
 import { useAppStore } from "./store/appStore.js";
 import { boot, Login, Forgot, Reset, ForceChange } from "./pages/Auth.jsx";
 import { Overlays } from "./layouts/Shell.jsx";
 import { initNotificationAudioUnlock } from "./services/notificationSound.js";
 import { MaintenanceScreen } from "./pages/MaintenanceScreen.jsx";
+import { OfflineScreen } from "./pages/OfflineScreen.jsx";
 
 const AUTHENTICATION_SCREENS = {
   login: Login,
@@ -21,10 +22,22 @@ const AUTHENTICATION_SCREENS = {
 
 export default function App() {
   const store = useAppStore();
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
 
   useEffect(() => {
     boot();
     initNotificationAudioUnlock();
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
   }, []);
 
   const location = useLocation();
@@ -46,7 +59,9 @@ export default function App() {
 
   let activeScreenElement;
 
-  if (store.currentScreen === "maintenance") {
+  if (!isOnline) {
+    activeScreenElement = <OfflineScreen />;
+  } else if (store.currentScreen === "maintenance") {
     activeScreenElement = <MaintenanceScreen maintenanceInfo={store.maintenanceInfo} />;
   } else if (store.currentScreen === "boot") {
     activeScreenElement = (

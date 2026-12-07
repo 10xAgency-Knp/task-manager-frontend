@@ -11,12 +11,13 @@
  * - Password reset requests (urgent for Admins)
  */
 
+import {useState} from "react";
 import {appStore, emitStoreChange, showErrorToast, showToast} from "../store/appStore.js";
 import {API} from "../services/api.js";
 import {Icon} from "../components/Icon.jsx";
 import {formatDateTime, formatPlural, isAdminUser} from "../utils/helpers.js";
 import {navigateToDetail, navigateToView} from "../routes/navigation.js";
-import {EmptyStateBox} from "../components/ui.jsx";
+import {EmptyStateBox, PaginationControls} from "../components/ui.jsx";
 import {openPwReset} from "./Admin.jsx";
 
 /**
@@ -83,7 +84,10 @@ export function NotifContext({n: notification}) {
 /**
  * Main Notifications view component.
  */
+const NOTIFS_PER_PAGE = 25;
+
 export function Notifications() {
+    const [notifPage, setNotifPage] = useState(1);
     const pendingPasswordResetIds =
         isAdminUser() && appStore.database.pwResets ? appStore.database.pwResets.map((req) => req.id) : [];
 
@@ -192,7 +196,7 @@ export function Notifications() {
 
             <div className="card" style={{overflow: "hidden"}}>
                 {notificationsList.length > 0 ? (
-                    notificationsList.map((notification) => {
+                    notificationsList.slice((notifPage - 1) * NOTIFS_PER_PAGE, notifPage * NOTIFS_PER_PAGE).map((notification) => {
                         const visualStyle = notifLook(notification.kind);
                         const isUrgent = isUrgentNotification(notification);
 
@@ -241,6 +245,21 @@ export function Notifications() {
                     />
                 )}
             </div>
+            {notificationsList.length > NOTIFS_PER_PAGE ? (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14, padding: "6px 4px" }}>
+                    <span className="muted" style={{ fontSize: 12.5 }}>
+                        Showing {(notifPage - 1) * NOTIFS_PER_PAGE + 1}–{Math.min(notifPage * NOTIFS_PER_PAGE, notificationsList.length)} of {notificationsList.length}
+                    </span>
+                    <PaginationControls
+                        page={notifPage}
+                        pages={Math.ceil(notificationsList.length / NOTIFS_PER_PAGE)}
+                        onPage={(nextPage) => {
+                            setNotifPage(nextPage);
+                            window.scrollTo(0, 0);
+                        }}
+                    />
+                </div>
+            ) : null}
         </>
     );
 }

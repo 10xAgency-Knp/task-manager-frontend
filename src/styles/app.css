@@ -5444,3 +5444,162 @@ body {
         animation: chatFadeSlideIn 140ms ease both
     }
 }
+
+/* ==========================================================================
+   Skeleton Loaders
+   ========================================================================== */
+@keyframes sk-shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+.sk {
+  background: linear-gradient(
+    90deg,
+    var(--line, #e5e7eb) 25%,
+    var(--bg-2, #f5f7fa) 50%,
+    var(--line, #e5e7eb) 75%
+  );
+  background-size: 800px 100%;
+  animation: sk-shimmer 1.4s infinite linear;
+  border-radius: 6px;
+}
+
+.sk-circle {
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.sk-pill {
+  border-radius: 999px;
+}
+
+.sk-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sk-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sk-grid-2-1 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+}
+
+.sk-grid-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sk-grid-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sk-table-row {
+  display: grid;
+  grid-template-columns: 70px 2fr 110px 90px 90px 100px 60px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line, #e5e7eb);
+}
+
+.sk-table-row.admin {
+  grid-template-columns: 120px 150px 110px 2fr 110px;
+}
+
+.sk-table-row.members {
+  grid-template-columns: 2fr 120px 120px 120px 80px 60px;
+}
+
+.sk-cal-cell {
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 8px;
+  padding: 8px;
+  min-height: 82px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .sk-grid-4,
+  .sk-grid-3,
+  .sk-grid-2-1,
+  .sk-grid-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Offline Screen
+   ========================================================================== */
+.offline-state {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  font: 14px/1.5 system-ui, sans-serif;
+  color: #0F172A;
+  background: #fff;
+}
+
+.offline-state svg {
+  width: 240px;
+  height: 160px;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.offline-state .eyebrow {
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #64748B;
+  font-weight: 800;
+  margin: 12px 0 6px;
+}
+
+.offline-state h1 {
+  font-size: 24px;
+  letter-spacing: -0.6px;
+  margin: 0 0 8px;
+}
+
+.offline-state p:not(.eyebrow) {
+  max-width: 390px;
+  color: #64748B;
+  margin: 0 0 18px;
+}
+
+.offline-state button {
+  border: 0;
+  border-radius: 9px;
+  background: #2563EB;
+  color: #fff;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.offline-state .blink {
+  animation: offline-blink 1.4s infinite;
+}
+
+@keyframes offline-blink {
+  0%, 45%, 55%, 100% { opacity: 1; }
+  50% { opacity: 0.12; }
+}

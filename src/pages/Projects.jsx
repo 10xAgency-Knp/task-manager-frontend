@@ -6,6 +6,7 @@
  * 2. ProjectDetail: Full project workspace with KPI cards, member lists, status breakdowns, and project tasks
  * 3. Deals: Sales pipeline tracker with open pipeline value, weighted value, win rate, and deal stages
  */
+import { useState } from "react";
 import {appStore, emitStoreChange} from "../store/appStore.js";
 import {Icon} from "../components/Icon.jsx";
 import {
@@ -38,6 +39,7 @@ import {
     KpiCard,
     MetadataDatesLine,
     MultiLineText,
+    PaginationControls,
     PersonChip,
     TaskTable
 } from "../components/ui.jsx";
@@ -56,7 +58,10 @@ const setActiveTab = tabId => {
    1. PROJECTS GRID VIEW
    ========================================================================== */
 
+const PROJECTS_PER_PAGE = 24;
+
 export function Projects() {
+    const [projectPage, setProjectPage] = useState(1);
     const projectList = appStore.database.projects || [];
     const activeTabId = ["all", "active", "risk", "completed"].includes(appStore.taskFilters.activeTab)
         ? appStore.taskFilters.activeTab
@@ -103,8 +108,9 @@ export function Projects() {
             </div>
 
             {displayedProjects.length ? (
+                <>
                 <div className="grid-3">
-                    {displayedProjects.map(project => {
+                    {displayedProjects.slice((projectPage - 1) * PROJECTS_PER_PAGE, projectPage * PROJECTS_PER_PAGE).map(project => {
                         const statistics = calculateProjectStatistics(project);
                         const memberIds = project.memberIds || [];
 
@@ -266,6 +272,22 @@ export function Projects() {
                         );
                     })}
                 </div>
+                {displayedProjects.length > PROJECTS_PER_PAGE ? (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 18, padding: "10px 4px" }}>
+                        <span className="muted" style={{ fontSize: 12.5 }}>
+                            Showing {(projectPage - 1) * PROJECTS_PER_PAGE + 1}–{Math.min(projectPage * PROJECTS_PER_PAGE, displayedProjects.length)} of {displayedProjects.length}
+                        </span>
+                        <PaginationControls
+                            page={projectPage}
+                            pages={Math.ceil(displayedProjects.length / PROJECTS_PER_PAGE)}
+                            onPage={(nextPage) => {
+                                setProjectPage(nextPage);
+                                window.scrollTo(0, 0);
+                            }}
+                        />
+                    </div>
+                ) : null}
+                </>
             ) : (
                 <div className="card">
                     <EmptyStateBox

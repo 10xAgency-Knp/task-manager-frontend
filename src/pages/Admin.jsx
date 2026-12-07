@@ -21,18 +21,12 @@ import {AccessDeniedBox, CopyButton, EmptyStateBox, PaginationControls, RolePill
 import {closeModal, confirmBox, ModalFrame, openModal, requestCloseModal} from "../components/Modal.jsx";
 import {useServerData} from "../hooks/useServer.js";
 import {openUserModal} from "../components/forms/UserForm.jsx";
+import {AdminTableSkeleton} from "../components/Skeletons.jsx";
 
 /**
  * Skeleton placeholder while fetching admin data from the server.
  */
-const AdminLoadingSkeleton = () => (
-    <div className="card">
-        <div className="card-body">
-            <div className="sk sk-card"/>
-            <div className="sk sk-card"/>
-        </div>
-    </div>
-);
+const AdminLoadingSkeleton = () => <AdminTableSkeleton />;
 
 // ============================================================================
 // PERMISSIONS MATRIX & MANAGEMENT
