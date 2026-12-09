@@ -7,7 +7,7 @@ import {httpClient} from "../services/httpApi.js";
 import {CONFIG} from "../services/api.js";
 import {getActiveUsers} from "../utils/helpers.js";
 import {Icon} from "../components/Icon.jsx";
-import {closeModal, ModalFrame, openModal} from "../components/Modal.jsx";
+import {closeModal, ModalFrame, openModal, stackedConfirm} from "../components/Modal.jsx";
 import ChatEmptyState from "../components/chatEmptyState.jsx";
 import {MessagesListSkeleton, MessagesThreadSkeleton} from "../components/Skeletons.jsx";
 
@@ -234,13 +234,41 @@ export function Messages() {
     };
     const [showNewModal, setShowNewModal] = useState(false);
     const [newTab, setNewTab] = useState("direct");
+    const [directSearch, setDirectSearch] = useState("");
+    const [selectedDirectUser, setSelectedDirectUser] = useState(null);
+    const [showSelectedPopover, setShowSelectedPopover] = useState(false);
     const [groupName, setGroupName] = useState("");
     const [selectedMembers, setSelectedMembers] = useState([]);
     const [groupMemberSearch, setGroupMemberSearch] = useState("");
     const [showInfo, setShowInfo] = useState(false);
+    const [isClosingInfo, setIsClosingInfo] = useState(false);
+    const infoCloseTimerRef = useRef(null);
+
+    const closeInfoPane = () => {
+        if (!showInfo || isClosingInfo) return;
+        setIsClosingInfo(true);
+        if (infoCloseTimerRef.current) clearTimeout(infoCloseTimerRef.current);
+        infoCloseTimerRef.current = setTimeout(() => {
+            setShowInfo(false);
+            setIsClosingInfo(false);
+        }, 240);
+    };
+
+    const toggleInfoPane = () => {
+        if (isClosingInfo) return;
+        if (showInfo) {
+            closeInfoPane();
+        } else {
+            setShowInfo(true);
+        }
+    };
     const [infoTab, setInfoTab] = useState("details");
-    const [chatUsers, setChatUsers] = useState([]);
+    const [chatUsers, setChatUsers] = useState(null);
     const [addMemberId, setAddMemberId] = useState("");
+    const [addMemberIds, setAddMemberIds] = useState([]);
+    const [addMemberSearch, setAddMemberSearch] = useState("");
+    const [editingGroupName, setEditingGroupName] = useState(false);
+    const [groupNameDraft, setGroupNameDraft] = useState("");
     const [isDragging, setIsDragging] = useState(false);
     const [mentionQuery, setMentionQuery] = useState(null);
     const [mentionedUsers, setMentionedUsers] = useState([]);
@@ -476,7 +504,7 @@ export function Messages() {
             : "";
 
     const otherPeer = getOtherParticipant(activeConv);
-    const teammates = chatUsers.length
+    const teammates = chatUsers !== null
         ? chatUsers
         : getActiveUsers().filter(u => Number(u.id) !== Number(currentUser?.id));
 
@@ -553,6 +581,44 @@ export function Messages() {
         }
     };
 
+    const handleAddMultipleMembers = async () => {
+        if (!activeConv || addMemberIds.length === 0) return;
+        try {
+            let updatedParticipants = activeConv.participants || [];
+            for (const uid of addMemberIds) {
+                updatedParticipants = await chatApi.updateParticipants(activeConv.id, {
+                    action: "add",
+                    user_id: Number(uid)
+                });
+            }
+            setConversations(prev =>
+                prev.map(c =>
+                    c.id === activeConv.id ? {...c, participants: updatedParticipants} : c
+                )
+            );
+            const count = addMemberIds.length;
+            setAddMemberIds([]);
+            setAddMemberSearch("");
+            showToast(count === 1 ? "Member added to group" : `${count} members added to group`);
+        } catch (err) {
+            showErrorToast(err);
+        }
+    };
+
+    const handleSaveGroupName = async (e) => {
+        e?.preventDefault();
+        const trimmed = groupNameDraft.trim();
+        if (!activeConv || !trimmed) return;
+        try {
+            const updated = await chatApi.updateGroupName(activeConv.id, trimmed);
+            setConversations(prev => prev.map(c => c.id === activeConv.id ? {...c, ...updated} : c));
+            setEditingGroupName(false);
+            showToast("Group name updated", "ok");
+        } catch (err) {
+            showErrorToast(err);
+        }
+    };
+
     const handleUpdateMember = async (action, userId) => {
         if (!activeConv || !userId) return;
         try {
@@ -622,10 +688,38 @@ export function Messages() {
 
                 <div style={{flex: 1, overflowY: "auto", padding: 8}}>
                     {loadingConvs ? (
-                        <MessagesListSkeleton />
+                        <MessagesListSkeleton/>
                     ) : !filteredConvs.length ? (
-                        <div className="muted" style={{padding: 16, fontSize: 12.5}}>No conversations yet. Click + to
-                            start.</div>
+                        <div style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            textAlign: "center",
+                            padding: "36px 20px",
+                            gap: 10
+                        }}>
+                            <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                                <rect x="8" y="12" width="38" height="28" rx="8" fill="var(--greySoft)"
+                                      stroke="var(--border2)" strokeWidth="2"/>
+                                <path d="M16 40L12 48L22 40" fill="var(--greySoft)"/>
+                                <path d="M16 40L12 48L22 40" stroke="var(--border2)" strokeWidth="2"
+                                      strokeLinejoin="round"/>
+                                <rect x="16" y="21" width="18" height="3" rx="1.5" fill="var(--muted)" opacity="0.45"/>
+                                <rect x="16" y="28" width="12" height="3" rx="1.5" fill="var(--muted)" opacity="0.35"/>
+                                <rect x="24" y="26" width="32" height="22" rx="7" fill="#fff" stroke="var(--navy)"
+                                      strokeWidth="2" opacity="0.9"/>
+                                <path d="M48 48L52 54L42 48" fill="#fff"/>
+                                <path d="M48 48L52 54L42 48" stroke="var(--navy)" strokeWidth="2"
+                                      strokeLinejoin="round"/>
+                                <circle cx="34" cy="37" r="2" fill="var(--navy)"/>
+                                <circle cx="40" cy="37" r="2" fill="var(--navy)"/>
+                                <circle cx="46" cy="37" r="2" fill="var(--navy)"/>
+                            </svg>
+                            <div style={{fontSize: 13.5, fontWeight: 600, color: "var(--text)"}}>No conversations yet
+                            </div>
+                            <div className="muted" style={{fontSize: 12}}>Click + to start a new chat</div>
+                        </div>
                     ) : (
                         filteredConvs.map(c => {
                             const title = getConvTitle(c);
@@ -712,7 +806,13 @@ export function Messages() {
                         }}>
                             <div style={{display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1}}>
                                 <button className="btn btn-ghost btn-sm chat-back-btn" style={{flexShrink: 0}}
-                                        onClick={() => setActiveId(null)}>←
+                                        onClick={() => {
+                                            if (activeId && messages.length === 0 && !activeConv?.last_message) {
+                                                setConversations(prev => prev.filter(c => c.id !== activeId));
+                                            }
+                                            setActiveId(null);
+                                            setShowInfo(false);
+                                        }}>←
                                 </button>
                                 <div style={{minWidth: 0, flex: 1}}>
                                     <div style={{minWidth: 0}}>
@@ -793,7 +893,7 @@ export function Messages() {
                                         color: "var(--navy)",
                                         borderColor: "#c2d2f2"
                                     } : undefined}
-                                    onClick={() => setShowInfo(s => !s)}
+                                    onClick={toggleInfoPane}
                                 >
                                     <Icon name="info"/>
                                 </button>
@@ -802,6 +902,9 @@ export function Messages() {
                                     title="Close chat"
                                     aria-label="Close chat"
                                     onClick={() => {
+                                        if (activeId && messages.length === 0 && !activeConv?.last_message) {
+                                            setConversations(prev => prev.filter(c => c.id !== activeId));
+                                        }
                                         setActiveId(null);
                                         setShowInfo(false);
                                     }}
@@ -877,7 +980,7 @@ export function Messages() {
                             gap: 12
                         }}>
                             {loadingMsgs ? (
-                                <MessagesThreadSkeleton />
+                                <MessagesThreadSkeleton/>
                             ) : messages.length === 0 && !threadSearch.trim() ? (
                                 <div className="chat-wave-wrap">
                                     <button
@@ -900,13 +1003,23 @@ export function Messages() {
                                                 ? `Welcome to ${activeConv.name || "Group Chat"}`
                                                 : `Say Hi to ${otherPeer?.name || "them"}`}
                                         </div>
-                                        {activeConv.type === "group" && (activeConv.participants || []).length > 0 && (
-                                            <div className="chat-wave-chips">
-                                                {(activeConv.participants || []).map(p => (
-                                                    <span key={p.id} className="chat-wave-chip">{p.name}</span>
-                                                ))}
-                                            </div>
-                                        )}
+                                        {activeConv.type === "group" && (activeConv.participants || []).length > 0 && (() => {
+                                            const participants = activeConv.participants || [];
+                                            const maxVisible = 6;
+                                            const visible = participants.slice(0, maxVisible);
+                                            const remaining = participants.length - visible.length;
+                                            return (
+                                                <div className="chat-wave-chips">
+                                                    {visible.map(p => (
+                                                        <span key={p.id} className="chat-wave-chip">{p.name}</span>
+                                                    ))}
+                                                    {remaining > 0 ? (
+                                                        <span className="chat-wave-chip"
+                                                              style={{fontWeight: 700}}>+{remaining} more</span>
+                                                    ) : null}
+                                                </div>
+                                            );
+                                        })()}
                                         <div className="chat-wave-sub">
                                             {activeConv.type === "group"
                                                 ? "No messages yet. Click to greet the group!"
@@ -1523,6 +1636,31 @@ export function Messages() {
                                                         }
                                                     }
                                                 }}
+                                                onKeyDown={e => {
+                                                    if (e.key === "Backspace" && e.target.selectionStart === e.target.selectionEnd && mentionedUsers.length > 0) {
+                                                        const cursor = e.target.selectionStart ?? draft.length;
+                                                        const before = draft.slice(0, cursor);
+                                                        const matched = [...mentionedUsers]
+                                                            .sort((a, b) => (b.name?.length || 0) - (a.name?.length || 0))
+                                                            .find(u => before.endsWith(`@${u.name} `) || before.endsWith(`@${u.name}`));
+                                                        if (matched) {
+                                                            e.preventDefault();
+                                                            const token = before.endsWith(`@${matched.name} `) ? `@${matched.name} ` : `@${matched.name}`;
+                                                            const nextBefore = before.slice(0, before.length - token.length);
+                                                            const nextDraft = nextBefore + draft.slice(cursor);
+                                                            setDraft(nextDraft);
+                                                            setMentionedUsers(prev => prev.filter(u => u.id !== matched.id || nextDraft.includes(`@${u.name}`)));
+                                                            setMentionQuery(null);
+                                                            const nextPos = nextBefore.length;
+                                                            requestAnimationFrame(() => {
+                                                                try {
+                                                                    e.target.setSelectionRange(nextPos, nextPos);
+                                                                } catch (_) {
+                                                                }
+                                                            });
+                                                        }
+                                                    }
+                                                }}
                                                 onChange={e => {
                                                     const val = e.target.value;
                                                     setDraft(val);
@@ -1785,454 +1923,696 @@ export function Messages() {
             </div>
 
             {/* Right Pane: Details */}
-            {showInfo && activeConv ? (
-                <div className="chat-info-pane">
-                    <div style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        marginBottom: 10
-                    }}>
-                        <div style={{fontWeight: 700, fontSize: 13.5}}>Conversation details</div>
-                        <button
-                            className="btn btn-ghost btn-sm"
-                            style={{padding: "2px 7px"}}
-                            title="Close details"
-                            aria-label="Close details"
-                            onClick={() => setShowInfo(false)}
-                        >
-                            ✕
-                        </button>
-                    </div>
-                    <div style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        textAlign: "center",
-                        padding: "8px 0 14px",
-                        borderBottom: "1px solid var(--border)",
-                        marginBottom: 12
-                    }}>
-                        <div style={{position: "relative", width: 76, height: 76}}>
-                            <div
-                                onClick={() => {
-                                    const infoAvatar = activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar;
-                                    if (infoAvatar) handlePreviewAvatar(infoAvatar, getConvTitle(activeConv));
-                                }}
-                                title={(activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar) ? "Preview photo" : undefined}
-                                style={{
-                                    width: 76,
-                                    height: 76,
-                                    borderRadius: "50%",
-                                    border: "2px solid #cbd5e1",
-                                    background: activeConv.type === "group" ? (activeConv.avatar ? "#ffffff" : "var(--green)") : "var(--navy)",
-                                    color: "#fff",
-                                    display: "grid",
-                                    placeItems: "center",
-                                    fontWeight: 700,
-                                    fontSize: 22,
-                                    overflow: "hidden",
-                                    boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
-                                    cursor: (activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar) ? "pointer" : "default"
-                                }}
-                            >
-                                {activeConv.type === "group" && activeConv.avatar ? (
-                                    <img
-                                        src={resolveMediaUrl(activeConv.avatar)}
-                                        alt={getConvTitle(activeConv)}
-                                        style={{width: "100%", height: "100%", objectFit: "cover", display: "block"}}
-                                    />
-                                ) : activeConv.type !== "group" && otherPeer?.avatar ? (
-                                    <img
-                                        src={resolveMediaUrl(otherPeer.avatar)}
-                                        alt={getConvTitle(activeConv)}
-                                        style={{width: "100%", height: "100%", objectFit: "cover", display: "block"}}
-                                    />
-                                ) : getConvTitle(activeConv).slice(0, 2).toUpperCase()}
-                            </div>
-                            {canEditGroupPhoto ? (
-                                <>
-                                    <input
-                                        ref={groupAvatarInputRef}
-                                        type="file"
-                                        accept="image/png,image/jpeg,image/webp,image/gif"
-                                        style={{display: "none"}}
-                                        onChange={handleGroupAvatarUpload}
-                                    />
-                                    <button
-                                        type="button"
-                                        title={isUploadingGroupAvatar ? "Uploading..." : (activeConv.avatar ? "Update group photo (max 3 MB)" : "Add group photo (max 3 MB)")}
-                                        aria-label="Upload group photo"
-                                        disabled={isUploadingGroupAvatar}
-                                        onClick={() => groupAvatarInputRef.current?.click()}
-                                        style={{
-                                            position: "absolute",
-                                            right: -2,
-                                            bottom: -2,
-                                            width: 28,
-                                            height: 28,
-                                            borderRadius: "50%",
-                                            background: "#ffffff",
-                                            border: "1.5px solid #cbd5e1",
-                                            boxShadow: "0 2px 6px rgba(15, 23, 42, 0.14)",
-                                            display: "grid",
-                                            placeItems: "center",
-                                            color: "#1d7cf2",
-                                            cursor: isUploadingGroupAvatar ? "wait" : "pointer",
-                                            padding: 0
-                                        }}
-                                    >
-                                        <svg width="16" height="16" viewBox="0 0 24 24"
-                                             shapeRendering="geometricPrecision" fill="none" stroke="none">
-                                            <path
-                                                d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"
-                                                fill="#1d7cf2" stroke="none"/>
-                                            <circle cx="12" cy="13" r="3" fill="#ffffff" stroke="none"/>
-                                        </svg>
-                                    </button>
-                                </>
-                            ) : null}
-                        </div>
-                        <div style={{fontWeight: 700, fontSize: 14, marginTop: 8}}>{getConvTitle(activeConv)}</div>
-                        {otherPeer?.designation ? (
-                            <div className="muted" style={{fontSize: 11.5, marginTop: 2}}>{otherPeer.designation}</div>
-                        ) : null}
-                        <span
-                            className="pill"
-                            style={{
-                                marginTop: 6,
-                                borderRadius: 9999,
-                                fontSize: 10.5,
-                                fontWeight: 650,
-                                background: activeConv.type === "direct" && otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "var(--greenSoft)" : "var(--surface2)",
-                                color: activeConv.type === "direct" && otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "#3d7a24" : "var(--muted)"
-                            }}
-                        >
-              {activeConv.type === "group" ? "Group Chat" : (otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "● Online" : "Offline")}
-            </span>
-                    </div>
-                    <div style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(4, 1fr)",
-                        gap: 4,
-                        marginBottom: 12,
-                        background: "var(--surface2)",
-                        padding: 4,
-                        borderRadius: 10
-                    }}>
-                        {[
-                            ["details", "Details", "info"],
-                            ["media", "Media", "image"],
-                            ["files", "Files", "file"],
-                            ["links", "Links", "link"],
-                        ].map(([k, lbl, ico]) => (
+            {(showInfo || isClosingInfo) && activeConv ? (
+                <div className={`chat-info-wrapper${isClosingInfo ? " is-closing" : ""}`}>
+                    <div className={`chat-info-pane ${isClosingInfo ? "scale-curtain-close" : "scale-curtain-open"}`}>
+                        <div style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            marginBottom: 10
+                        }}>
+                            <div style={{fontWeight: 700, fontSize: 13.5}}>Conversation details</div>
                             <button
-                                key={k}
-                                type="button"
-                                className="btn btn-sm"
-                                title={lbl}
-                                data-tip={lbl}
-                                aria-label={lbl}
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    height: 32,
-                                    padding: "0 4px",
-                                    borderRadius: 7,
-                                    background: infoTab === k ? "#fff" : "transparent",
-                                    color: infoTab === k ? "var(--navy)" : "var(--text2)",
-                                    boxShadow: infoTab === k ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
-                                }}
-                                onClick={() => setInfoTab(k)}
+                                className="btn btn-ghost btn-sm"
+                                style={{padding: "2px 7px"}}
+                                title="Close details"
+                                aria-label="Close details"
+                                onClick={closeInfoPane}
                             >
-                                <Icon name={ico}/>
+                                ✕
                             </button>
-                        ))}
-                    </div>
-                    {infoTab === "media" ? (() => {
-                        const mediaMsgs = messages.filter(m => m.attachment_url && /\.(png|jpe?g|gif|webp|mp4|webm)(\?.*)?$/i.test(m.attachment_url) && !isAudioFile(m.attachment_url));
-                        return mediaMsgs.length ? (
-                            <div style={{display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8}}>
-                                {mediaMsgs.map(m => {
-                                    const mediaUrl = resolveMediaUrl(m.attachment_url);
-                                    return (
-                                        <button
-                                            key={m.id}
-                                            type="button"
-                                            onClick={() => openLightboxByMsgId(m.id)}
+                        </div>
+                        <div style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            textAlign: "center",
+                            padding: "8px 0 14px",
+                            borderBottom: "1px solid var(--border)",
+                            marginBottom: 12
+                        }}>
+                            <div style={{position: "relative", width: 76, height: 76}}>
+                                <div
+                                    onClick={() => {
+                                        const infoAvatar = activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar;
+                                        if (infoAvatar) handlePreviewAvatar(infoAvatar, getConvTitle(activeConv));
+                                    }}
+                                    title={(activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar) ? "Preview photo" : undefined}
+                                    style={{
+                                        width: 76,
+                                        height: 76,
+                                        borderRadius: "50%",
+                                        border: "2px solid #cbd5e1",
+                                        background: activeConv.type === "group" ? (activeConv.avatar ? "#ffffff" : "var(--green)") : "var(--navy)",
+                                        color: "#fff",
+                                        display: "grid",
+                                        placeItems: "center",
+                                        fontWeight: 700,
+                                        fontSize: 22,
+                                        overflow: "hidden",
+                                        boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
+                                        cursor: (activeConv.type === "group" ? activeConv.avatar : otherPeer?.avatar) ? "pointer" : "default"
+                                    }}
+                                >
+                                    {activeConv.type === "group" && activeConv.avatar ? (
+                                        <img
+                                            src={resolveMediaUrl(activeConv.avatar)}
+                                            alt={getConvTitle(activeConv)}
                                             style={{
-                                                background: "none",
-                                                padding: 0,
-                                                cursor: "pointer",
-                                                display: "block",
-                                                borderRadius: 8,
-                                                overflow: "hidden",
-                                                border: "1px solid var(--border2)"
-                                            }}
-                                        >
-                                            <img src={mediaUrl} alt={getAttachmentName(m.attachment_url)} style={{
                                                 width: "100%",
-                                                height: 90,
+                                                height: "100%",
                                                 objectFit: "cover",
                                                 display: "block"
-                                            }}/>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        ) : <div className="muted" style={{fontSize: 12, textAlign: "center", padding: "16px 0"}}>No
-                            shared media yet</div>;
-                    })() : infoTab === "files" ? (() => {
-                        const fileMsgs = messages.filter(m => m.attachment_url && !/\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(m.attachment_url));
-                        return fileMsgs.length ? (
-                            <div style={{display: "flex", flexDirection: "column", gap: 8}}>
-                                {fileMsgs.map(m => (
-                                    <a key={m.id} href={resolveMediaUrl(m.attachment_url)} target="_blank"
-                                       rel="noreferrer" style={{
-                                        fontSize: 12,
-                                        padding: "8px 10px",
-                                        borderRadius: 8,
-                                        background: "var(--surface2)",
-                                        border: "1px solid var(--border2)",
-                                        color: "var(--navy)",
-                                        textDecoration: "none",
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: 6,
-                                        wordBreak: "break-word"
-                                    }}>
-                                        <span>{isAudioFile(m.attachment_url) ? "🎙️" : "📎"}</span>
-                                        <span className="ellipsis">{getAttachmentName(m.attachment_url)}</span>
-                                    </a>
-                                ))}
-                            </div>
-                        ) : <div className="muted" style={{fontSize: 12, textAlign: "center", padding: "16px 0"}}>No
-                            shared files yet</div>;
-                    })() : infoTab === "links" ? (() => {
-                        const linkItems = [];
-                        messages.forEach(m => {
-                            const matches = (m.body || "").match(/https?:\/\/[^\s]+/gi);
-                            if (matches) matches.forEach(url => linkItems.push({
-                                id: `${m.id}-${url}`,
-                                url,
-                                sender: m.sender_name
-                            }));
-                        });
-                        return linkItems.length ? (
-                            <div style={{display: "flex", flexDirection: "column", gap: 8}}>
-                                {linkItems.map(item => (
-                                    <a key={item.id} href={item.url} target="_blank" rel="noreferrer" style={{
-                                        fontSize: 12,
-                                        padding: "8px 10px",
-                                        borderRadius: 8,
-                                        background: "var(--surface2)",
-                                        border: "1px solid var(--border2)",
-                                        color: "var(--navy)",
-                                        textDecoration: "underline",
-                                        wordBreak: "break-all"
-                                    }}>
-                                        {item.url}
-                                    </a>
-                                ))}
-                            </div>
-                        ) : <div className="muted" style={{fontSize: 12, textAlign: "center", padding: "16px 0"}}>No
-                            shared links yet</div>;
-                    })() : (
-                        <>
-                            <div style={{
-                                display: "grid",
-                                gridTemplateColumns: "1fr 1fr",
-                                gap: 8,
-                                marginBottom: 14,
-                                textAlign: "center"
-                            }}>
-                                <div style={{
-                                    padding: 8,
-                                    borderRadius: 10,
-                                    background: "var(--surface2)",
-                                    border: "1px solid var(--border2)"
-                                }}>
-                                    <div className="muted" style={{fontSize: 10}}>Type</div>
-                                    <b style={{fontSize: 12, textTransform: "capitalize"}}>{activeConv.type}</b>
+                                            }}
+                                        />
+                                    ) : activeConv.type !== "group" && otherPeer?.avatar ? (
+                                        <img
+                                            src={resolveMediaUrl(otherPeer.avatar)}
+                                            alt={getConvTitle(activeConv)}
+                                            style={{
+                                                width: "100%",
+                                                height: "100%",
+                                                objectFit: "cover",
+                                                display: "block"
+                                            }}
+                                        />
+                                    ) : getConvTitle(activeConv).slice(0, 2).toUpperCase()}
                                 </div>
-                                <div style={{
-                                    padding: 8,
-                                    borderRadius: 10,
-                                    background: "var(--surface2)",
-                                    border: "1px solid var(--border2)"
-                                }}>
-                                    <div className="muted" style={{fontSize: 10}}>Members</div>
-                                    <b style={{fontSize: 12}}>{activeConv.participants?.length || 0}</b>
-                                </div>
-                            </div>
-                            <div style={{fontWeight: 700, fontSize: 12.5, marginBottom: 8}}>Participants</div>
-                            <div style={{display: "flex", flexDirection: "column", gap: 6}}>
-                                {(activeConv.participants || []).map(p => (
-                                    <div key={p.id} style={{
-                                        fontSize: 12,
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        alignItems: "center",
-                                        gap: 6
-                                    }}>
-                                        <span className="ellipsis">{p.name}</span>
-                                        <div style={{display: "flex", alignItems: "center", gap: 6, flexShrink: 0}}>
-                                            <span className="muted">{p.role}</span>
-                                            {isGroupAdmin && Number(p.id) !== Number(currentUser?.id) ? (
-                                                <button
-                                                    className="btn btn-ghost btn-sm"
-                                                    style={{padding: "2px 6px", fontSize: 11, color: "var(--red)"}}
-                                                    title="Remove member"
-                                                    onClick={() => handleUpdateMember("remove", p.id)}
-                                                >
-                                                    ✕
+                                {activeConv.type === "group" && isGroupAdmin ? (
+                                    <div style={{marginTop: 8}}>
+                                        {editingGroupName ? (
+                                            <form onSubmit={handleSaveGroupName}
+                                                  style={{display: "flex", gap: 6, alignItems: "center"}}>
+                                                <input
+                                                    className="i"
+                                                    style={{fontSize: 12, padding: "4px 8px", flex: 1}}
+                                                    value={groupNameDraft}
+                                                    onChange={e => setGroupNameDraft(e.target.value)}
+                                                    placeholder="Group name..."
+                                                    maxLength={120}
+                                                    autoFocus
+                                                />
+                                                <button type="submit" className="btn btn-primary btn-sm"
+                                                        style={{padding: "4px 8px", fontSize: 11}}>Save
                                                 </button>
-                                            ) : null}
-                                        </div>
+                                                <button type="button" className="btn btn-ghost btn-sm"
+                                                        style={{padding: "4px 8px", fontSize: 11}}
+                                                        onClick={() => setEditingGroupName(false)}>Cancel
+                                                </button>
+                                            </form>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                className="btn btn-ghost btn-sm"
+                                                style={{fontSize: 11.5, padding: "3px 8px"}}
+                                                onClick={() => {
+                                                    setGroupNameDraft(activeConv.name || "");
+                                                    setEditingGroupName(true);
+                                                }}
+                                            >
+                                                Edit group name
+                                            </button>
+                                        )}
                                     </div>
-                                ))}
-                            </div>
-                            {isGroupAdmin ? (
-                                <div style={{marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)"}}>
-                                    <div style={{fontWeight: 700, fontSize: 12, marginBottom: 6}}>Add member</div>
-                                    <div style={{display: "flex", gap: 6}}>
-                                        <select
-                                            className="i"
-                                            style={{fontSize: 12, padding: "5px 8px"}}
-                                            value={addMemberId}
-                                            onChange={e => setAddMemberId(e.target.value)}
-                                        >
-                                            <option value="">Select user...</option>
-                                            {teammates
-                                                .filter(u => !(activeConv.participants || []).some(p => Number(p.id) === Number(u.id)))
-                                                .map(u => (
-                                                    <option key={u.id} value={u.id}>{u.name}</option>
-                                                ))}
-                                        </select>
+                                ) : null}
+                                {canEditGroupPhoto ? (
+                                    <>
+                                        <input
+                                            ref={groupAvatarInputRef}
+                                            type="file"
+                                            accept="image/png,image/jpeg,image/webp,image/gif"
+                                            style={{display: "none"}}
+                                            onChange={handleGroupAvatarUpload}
+                                        />
                                         <button
-                                            className="btn btn-primary btn-sm"
-                                            disabled={!addMemberId}
-                                            onClick={() => handleUpdateMember("add", addMemberId)}
+                                            type="button"
+                                            title={isUploadingGroupAvatar ? "Uploading..." : (activeConv.avatar ? "Update group photo (max 3 MB)" : "Add group photo (max 3 MB)")}
+                                            aria-label="Upload group photo"
+                                            disabled={isUploadingGroupAvatar}
+                                            onClick={() => groupAvatarInputRef.current?.click()}
+                                            style={{
+                                                position: "absolute",
+                                                right: -2,
+                                                bottom: -2,
+                                                width: 28,
+                                                height: 28,
+                                                borderRadius: "50%",
+                                                background: "#ffffff",
+                                                border: "1.5px solid #cbd5e1",
+                                                boxShadow: "0 2px 6px rgba(15, 23, 42, 0.14)",
+                                                display: "grid",
+                                                placeItems: "center",
+                                                color: "#1d7cf2",
+                                                cursor: isUploadingGroupAvatar ? "wait" : "pointer",
+                                                padding: 0
+                                            }}
                                         >
-                                            Add
+                                            <svg width="16" height="16" viewBox="0 0 24 24"
+                                                 shapeRendering="geometricPrecision" fill="none" stroke="none">
+                                                <path
+                                                    d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"
+                                                    fill="#1d7cf2" stroke="none"/>
+                                                <circle cx="12" cy="13" r="3" fill="#ffffff" stroke="none"/>
+                                            </svg>
                                         </button>
+                                    </>
+                                ) : null}
+                            </div>
+                            <div style={{fontWeight: 700, fontSize: 14, marginTop: 8}}>{getConvTitle(activeConv)}</div>
+                            {otherPeer?.designation ? (
+                                <div className="muted"
+                                     style={{fontSize: 11.5, marginTop: 2}}>{otherPeer.designation}</div>
+                            ) : null}
+                            <span
+                                className="pill"
+                                style={{
+                                    marginTop: 6,
+                                    borderRadius: 9999,
+                                    fontSize: 10.5,
+                                    fontWeight: 650,
+                                    background: activeConv.type === "direct" && otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "var(--greenSoft)" : "var(--surface2)",
+                                    color: activeConv.type === "direct" && otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "#3d7a24" : "var(--muted)"
+                                }}
+                            >
+              {activeConv.type === "group" ? "Group Chat" : (otherPeer && (onlineUserIds.has(Number(otherPeer.id)) || otherPeer.online) ? "● Online" : "Offline")}
+            </span>
+                        </div>
+                        <div style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(4, 1fr)",
+                            gap: 4,
+                            marginBottom: 12,
+                            background: "var(--surface2)",
+                            padding: 4,
+                            borderRadius: 10
+                        }}>
+                            {[
+                                ["details", "Details", "info"],
+                                ["media", "Media", "image"],
+                                ["files", "Files", "file"],
+                                ["links", "Links", "link"],
+                            ].map(([k, lbl, ico]) => (
+                                <button
+                                    key={k}
+                                    type="button"
+                                    className="btn btn-sm"
+                                    title={lbl}
+                                    data-tip={lbl}
+                                    aria-label={lbl}
+                                    style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        height: 32,
+                                        padding: "0 4px",
+                                        borderRadius: 7,
+                                        background: infoTab === k ? "#fff" : "transparent",
+                                        color: infoTab === k ? "var(--navy)" : "var(--text2)",
+                                        boxShadow: infoTab === k ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                                    }}
+                                    onClick={() => setInfoTab(k)}
+                                >
+                                    <Icon name={ico}/>
+                                </button>
+                            ))}
+                        </div>
+                        {infoTab === "media" ? (() => {
+                            const mediaMsgs = messages.filter(m => m.attachment_url && /\.(png|jpe?g|gif|webp|mp4|webm)(\?.*)?$/i.test(m.attachment_url) && !isAudioFile(m.attachment_url));
+                            return mediaMsgs.length ? (
+                                <div style={{display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8}}>
+                                    {mediaMsgs.map(m => {
+                                        const mediaUrl = resolveMediaUrl(m.attachment_url);
+                                        return (
+                                            <button
+                                                key={m.id}
+                                                type="button"
+                                                onClick={() => openLightboxByMsgId(m.id)}
+                                                style={{
+                                                    background: "none",
+                                                    padding: 0,
+                                                    cursor: "pointer",
+                                                    display: "block",
+                                                    borderRadius: 8,
+                                                    overflow: "hidden",
+                                                    border: "1px solid var(--border2)"
+                                                }}
+                                            >
+                                                <img src={mediaUrl} alt={getAttachmentName(m.attachment_url)} style={{
+                                                    width: "100%",
+                                                    height: 90,
+                                                    objectFit: "cover",
+                                                    display: "block"
+                                                }}/>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            ) : <div className="muted" style={{fontSize: 12, textAlign: "center", padding: "16px 0"}}>No
+                                shared media yet</div>;
+                        })() : infoTab === "files" ? (() => {
+                            const fileMsgs = messages.filter(m => m.attachment_url && !/\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(m.attachment_url));
+                            return fileMsgs.length ? (
+                                <div style={{display: "flex", flexDirection: "column", gap: 8}}>
+                                    {fileMsgs.map(m => (
+                                        <a key={m.id} href={resolveMediaUrl(m.attachment_url)} target="_blank"
+                                           rel="noreferrer" style={{
+                                            fontSize: 12,
+                                            padding: "8px 10px",
+                                            borderRadius: 8,
+                                            background: "var(--surface2)",
+                                            border: "1px solid var(--border2)",
+                                            color: "var(--navy)",
+                                            textDecoration: "none",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: 6,
+                                            wordBreak: "break-word"
+                                        }}>
+                                            <span>{isAudioFile(m.attachment_url) ? "🎙️" : "📎"}</span>
+                                            <span className="ellipsis">{getAttachmentName(m.attachment_url)}</span>
+                                        </a>
+                                    ))}
+                                </div>
+                            ) : <div className="muted" style={{fontSize: 12, textAlign: "center", padding: "16px 0"}}>No
+                                shared files yet</div>;
+                        })() : infoTab === "links" ? (() => {
+                            const linkItems = [];
+                            messages.forEach(m => {
+                                const matches = (m.body || "").match(/https?:\/\/[^\s]+/gi);
+                                if (matches) matches.forEach(url => linkItems.push({
+                                    id: `${m.id}-${url}`,
+                                    url,
+                                    sender: m.sender_name
+                                }));
+                            });
+                            return linkItems.length ? (
+                                <div style={{display: "flex", flexDirection: "column", gap: 8}}>
+                                    {linkItems.map(item => (
+                                        <a key={item.id} href={item.url} target="_blank" rel="noreferrer" style={{
+                                            fontSize: 12,
+                                            padding: "8px 10px",
+                                            borderRadius: 8,
+                                            background: "var(--surface2)",
+                                            border: "1px solid var(--border2)",
+                                            color: "var(--navy)",
+                                            textDecoration: "underline",
+                                            wordBreak: "break-all"
+                                        }}>
+                                            {item.url}
+                                        </a>
+                                    ))}
+                                </div>
+                            ) : <div className="muted" style={{fontSize: 12, textAlign: "center", padding: "16px 0"}}>No
+                                shared links yet</div>;
+                        })() : (
+                            <>
+                                <div style={{
+                                    display: "grid",
+                                    gridTemplateColumns: "1fr 1fr",
+                                    gap: 8,
+                                    marginBottom: 14,
+                                    textAlign: "center"
+                                }}>
+                                    <div style={{
+                                        padding: 8,
+                                        borderRadius: 10,
+                                        background: "var(--surface2)",
+                                        border: "1px solid var(--border2)"
+                                    }}>
+                                        <div className="muted" style={{fontSize: 10}}>Type</div>
+                                        <b style={{fontSize: 12, textTransform: "capitalize"}}>{activeConv.type}</b>
+                                    </div>
+                                    <div style={{
+                                        padding: 8,
+                                        borderRadius: 10,
+                                        background: "var(--surface2)",
+                                        border: "1px solid var(--border2)"
+                                    }}>
+                                        <div className="muted" style={{fontSize: 10}}>Members</div>
+                                        <b style={{fontSize: 12}}>{activeConv.participants?.length || 0}</b>
                                     </div>
                                 </div>
-                            ) : null}
-                        </>
-                    )}
+                                <div style={{fontWeight: 700, fontSize: 12.5, marginBottom: 8}}>Participants</div>
+                                <div style={{display: "flex", flexDirection: "column", gap: 6}}>
+                                    {(activeConv.participants || []).map(p => (
+                                        <div key={p.id} style={{
+                                            fontSize: 12,
+                                            display: "flex",
+                                            justifyContent: "space-between",
+                                            alignItems: "center",
+                                            gap: 6
+                                        }}>
+                                            <span className="ellipsis">{p.name}</span>
+                                            <div style={{display: "flex", alignItems: "center", gap: 6, flexShrink: 0}}>
+                                                <span className="muted">{p.role}</span>
+                                                {isGroupAdmin && Number(p.id) !== Number(currentUser?.id) ? (
+                                                    <button
+                                                        className="btn btn-ghost btn-sm"
+                                                        style={{padding: "2px 6px", fontSize: 11, color: "var(--red)"}}
+                                                        title="Remove member"
+                                                        onClick={() => stackedConfirm(
+                                                            "Remove member",
+                                                            `Remove ${p.name || "this member"} from ${activeConv.name || "the group"}?`,
+                                                            "Remove",
+                                                            () => handleUpdateMember("remove", p.id)
+                                                        )}
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                ) : null}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                {isGroupAdmin ? (
+                                    <div style={{marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)"}}>
+                                        <div style={{fontWeight: 700, fontSize: 12, marginBottom: 6}}>Add members</div>
+                                        <input
+                                            className="i"
+                                            style={{fontSize: 12, padding: "6px 8px", marginBottom: 6}}
+                                            placeholder="Search users to add..."
+                                            value={addMemberSearch}
+                                            onChange={e => setAddMemberSearch(e.target.value)}
+                                        />
+                                        <div style={{
+                                            maxHeight: 150,
+                                            overflowY: "auto",
+                                            border: "1px solid var(--border)",
+                                            borderRadius: 8,
+                                            marginBottom: 8
+                                        }}>
+                                            {(() => {
+                                                const q = addMemberSearch.trim().toLowerCase();
+                                                const available = teammates.filter(u =>
+                                                    !(activeConv.participants || []).some(p => Number(p.id) === Number(u.id)) &&
+                                                    (!q || (u.name || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q))
+                                                );
+                                                if (!available.length) {
+                                                    return (
+                                                        <div className="muted"
+                                                             style={{padding: 10, fontSize: 11.5, textAlign: "center"}}>
+                                                            No matching users available
+                                                        </div>
+                                                    );
+                                                }
+                                                return available.map(u => {
+                                                    const checked = addMemberIds.includes(u.id);
+                                                    return (
+                                                        <label
+                                                            key={u.id}
+                                                            className="clickable"
+                                                            style={{
+                                                                display: "flex",
+                                                                alignItems: "center",
+                                                                gap: 8,
+                                                                padding: "6px 8px",
+                                                                fontSize: 12,
+                                                                borderBottom: "1px solid var(--border2)"
+                                                            }}
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={checked}
+                                                                onChange={() => setAddMemberIds(prev =>
+                                                                    prev.includes(u.id) ? prev.filter(id => id !== u.id) : [...prev, u.id]
+                                                                )}
+                                                            />
+                                                            <span className="ellipsis" style={{flex: 1}}>{u.name}</span>
+                                                        </label>
+                                                    );
+                                                });
+                                            })()}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary btn-sm"
+                                            style={{width: "100%", justifyContent: "center", textAlign: "center"}}
+                                            disabled={addMemberIds.length === 0}
+                                            onClick={handleAddMultipleMembers}
+                                        >
+                                            {addMemberIds.length > 0 ? `Add Selected (${addMemberIds.length})` : "Add Selected"}
+                                        </button>
+                                    </div>
+                                ) : null}
+                            </>
+                        )}
+                    </div>
                 </div>
             ) : null}
 
             {/* New Chat / Group Modal */}
             {showNewModal ? (
                 <div className="overlay show stack2">
-                    <div className="modal" style={{maxWidth: 440, borderRadius: 16, padding: 0, overflow: "hidden"}}>
+                    <div className="modal" style={{
+                        maxWidth: 490,
+                        borderRadius: 24,
+                        padding: 0,
+                        overflow: "hidden",
+                        border: "1px solid rgba(226, 232, 240, 0.8)",
+                        boxShadow: "0 24px 60px -15px rgba(15, 23, 42, 0.28), 0 8px 20px -8px rgba(15, 23, 42, 0.12)"
+                    }}>
                         <div style={{
-                            padding: "16px 20px",
-                            borderBottom: "1px solid var(--border)",
+                            padding: "24px 24px 16px",
+                            borderBottom: "1px solid #f1f5f9",
                             display: "flex",
                             justifyContent: "space-between",
-                            alignItems: "center"
+                            alignItems: "flex-start",
+                            gap: 16
                         }}>
                             <div>
-                                <h3 style={{margin: 0, fontSize: 15, fontWeight: 700}}>New Conversation</h3>
-                                <div className="muted" style={{fontSize: 11.5}}>Start a 1-on-1 chat or create a team
-                                    group
+                                <h3 style={{
+                                    margin: 0,
+                                    fontSize: 20,
+                                    lineHeight: "28px",
+                                    fontWeight: 700,
+                                    letterSpacing: "-0.015em",
+                                    color: "#0b1736"
+                                }}>New Conversation</h3>
+                                <div style={{marginTop: 2, fontSize: 13.5, lineHeight: "20px", color: "#64748b"}}>
+                                    Start a 1-on-1 chat or create a team group
                                 </div>
                             </div>
-                            <button className="btn btn-ghost btn-sm" onClick={() => setShowNewModal(false)}>✕</button>
+                            <button
+                                type="button"
+                                aria-label="Close modal"
+                                onClick={() => setShowNewModal(false)}
+                                style={{
+                                    width: 40,
+                                    height: 40,
+                                    borderRadius: 12,
+                                    border: "1px solid rgba(226, 232, 240, 0.9)",
+                                    background: "#fff",
+                                    color: "#64748b",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    cursor: "pointer",
+                                    flexShrink: 0
+                                }}
+                            >
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                    <line x1="18" y1="6" x2="6" y2="18"/>
+                                    <line x1="6" y1="6" x2="18" y2="18"/>
+                                </svg>
+                            </button>
                         </div>
-                        <div style={{padding: 18}}>
-                            <div style={{
-                                display: "grid",
-                                gridTemplateColumns: "1fr 1fr",
-                                gap: 6,
-                                padding: 4,
-                                borderRadius: 10,
-                                background: "var(--bg)",
-                                border: "1px solid var(--border)",
-                                marginBottom: 14
-                            }}>
+                        <div style={{padding: "16px 24px 24px"}}>
+                            <div className="neu-capsule-grid" role="group" aria-label="Conversation type">
                                 <button
-                                    className="btn btn-sm"
-                                    style={newTab === "direct" ? {
-                                        background: "var(--navy)",
-                                        color: "#fff",
-                                        border: "none"
-                                    } : {background: "transparent", color: "var(--text2)", border: "none"}}
+                                    type="button"
+                                    aria-pressed={newTab === "direct"}
+                                    className={`neu-capsule-btn ${newTab === "direct" ? "neu-capsule-raised" : "neu-capsule-recessed"}`}
                                     onClick={() => setNewTab("direct")}
                                 >
-                                    Direct Chat
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                                         aria-hidden="true">
+                                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                        <circle cx="12" cy="7" r="4"/>
+                                    </svg>
+                                    <span>Direct Chat</span>
                                 </button>
                                 <button
-                                    className="btn btn-sm"
-                                    style={newTab === "group" ? {
-                                        background: "var(--navy)",
-                                        color: "#fff",
-                                        border: "none"
-                                    } : {background: "transparent", color: "var(--text2)", border: "none"}}
+                                    type="button"
+                                    aria-pressed={newTab === "group"}
+                                    className={`neu-capsule-btn ${newTab === "group" ? "neu-capsule-raised" : "neu-capsule-recessed"}`}
                                     onClick={() => setNewTab("group")}
                                 >
-                                    Group Chat
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                                         aria-hidden="true">
+                                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                                        <circle cx="9" cy="7" r="4"/>
+                                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                                    </svg>
+                                    <span>Group Chat</span>
+                                    {newTab === "group" && selectedMembers.length > 0 ? (
+                                        <span className="neu-capsule-badge">{selectedMembers.length}</span>
+                                    ) : null}
                                 </button>
                             </div>
                             {newTab === "direct" ? (
-                                <div style={{
-                                    maxHeight: 260,
-                                    overflowY: "auto",
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: 6
-                                }}>
-                                    {teammates.map(u => (
-                                        <div
-                                            key={u.id}
-                                            className="clickable"
-                                            onClick={() => handleStartDirect(u.id)}
-                                            style={{
-                                                display: "flex",
-                                                alignItems: "center",
-                                                justifyContent: "space-between",
-                                                padding: "9px 10px",
-                                                borderRadius: 10,
-                                                border: "1px solid var(--border2)"
-                                            }}
-                                        >
-                                            <div style={{display: "flex", alignItems: "center", gap: 10}}>
-                                                <div style={{
-                                                    width: 32,
-                                                    height: 32,
-                                                    borderRadius: 8,
-                                                    background: "var(--navy)",
-                                                    color: "#fff",
-                                                    display: "grid",
-                                                    placeItems: "center",
-                                                    fontSize: 11,
-                                                    fontWeight: 700,
-                                                    overflow: "hidden",
-                                                    flexShrink: 0
-                                                }}>
-                                                    {u.avatar ? (
-                                                        <img src={resolveMediaUrl(u.avatar)} alt={u.name || ""} style={{
-                                                            width: "100%",
-                                                            height: "100%",
-                                                            objectFit: "cover"
+                                <div style={{display: "flex", flexDirection: "column", gap: 10}}>
+                                    <input
+                                        className="i"
+                                        placeholder="Search users by name or email..."
+                                        value={directSearch}
+                                        onChange={e => setDirectSearch(e.target.value)}
+                                        style={{fontSize: 13}}
+                                    />
+                                    <div style={{
+                                        height: 312,
+                                        overflowY: "auto",
+                                        display: "flex",
+                                        flexDirection: "column",
+                                        gap: 6
+                                    }}>
+                                        {(() => {
+                                            const q = directSearch.trim().toLowerCase();
+                                            const list = q
+                                                ? teammates.filter(u =>
+                                                    (u.name || "").toLowerCase().includes(q) ||
+                                                    (u.email || "").toLowerCase().includes(q) ||
+                                                    (u.designation || "").toLowerCase().includes(q)
+                                                )
+                                                : teammates;
+                                            if (!list.length) {
+                                                return (
+                                                    <div className="muted"
+                                                         style={{padding: 16, textAlign: "center", fontSize: 12.5}}>
+                                                        No matching users found.
+                                                    </div>
+                                                );
+                                            }
+                                            return list.map(u => {
+                                                const isSel = selectedDirectUser === u.id;
+                                                return (
+                                                    <div
+                                                        key={u.id}
+                                                        className="clickable"
+                                                        onClick={() => setSelectedDirectUser(prev => prev === u.id ? null : u.id)}
+                                                        style={{
+                                                            display: "flex",
+                                                            alignItems: "center",
+                                                            justifyContent: "space-between",
+                                                            padding: "9px 12px",
+                                                            borderRadius: 10,
+                                                            border: isSel ? "1px solid #1049a9" : "1px solid var(--border2)",
+                                                            background: isSel ? "rgba(231, 239, 252, 0.5)" : "transparent"
+                                                        }}
+                                                    >
+                                                        <div style={{
+                                                            display: "flex",
+                                                            alignItems: "center",
+                                                            gap: 10,
+                                                            minWidth: 0
+                                                        }}>
+                                                            <div style={{
+                                                                width: 36,
+                                                                height: 36,
+                                                                borderRadius: "50%",
+                                                                background: "var(--navy)",
+                                                                color: "#fff",
+                                                                display: "grid",
+                                                                placeItems: "center",
+                                                                fontSize: 12,
+                                                                fontWeight: 700,
+                                                                overflow: "hidden",
+                                                                flexShrink: 0
+                                                            }}>
+                                                                {u.avatar ? (
+                                                                    <img src={resolveMediaUrl(u.avatar)}
+                                                                         alt={u.name || ""} style={{
+                                                                        width: "100%",
+                                                                        height: "100%",
+                                                                        objectFit: "cover"
+                                                                    }}/>
+                                                                ) : (u.name || "U").slice(0, 2).toUpperCase()}
+                                                            </div>
+                                                            <div style={{minWidth: 0}}>
+                                                                <div style={{
+                                                                    fontSize: 13,
+                                                                    fontWeight: 600,
+                                                                    color: "#0b1736"
+                                                                }} className="ellipsis">{u.name}</div>
+                                                                <div style={{
+                                                                    display: "flex",
+                                                                    alignItems: "center",
+                                                                    gap: 6,
+                                                                    fontSize: 11.5,
+                                                                    color: "#64748b"
+                                                                }}>
+                                                        <span style={{
+                                                            width: 7,
+                                                            height: 7,
+                                                            borderRadius: "50%",
+                                                            background: u.online ? "#22c55e" : "#94a3b8",
+                                                            display: "inline-block",
+                                                            flexShrink: 0
                                                         }}/>
-                                                    ) : (u.name || "U").slice(0, 2).toUpperCase()}
-                                                </div>
-                                                <span style={{fontSize: 13, fontWeight: 600}}>{u.name}</span>
-                                            </div>
-                                            <span style={{fontSize: 11.5, fontWeight: 650, color: "var(--navy)"}}>Message →</span>
-                                        </div>
-                                    ))}
+                                                                    <span className="ellipsis">
+                                                            {u.online ? "Online" : "Offline"}{(u.designation || u.role) ? ` · ${u.designation || u.role}` : ""}
+                                                        </span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div style={{
+                                                            width: 20,
+                                                            height: 20,
+                                                            borderRadius: "50%",
+                                                            border: isSel ? "none" : "1.5px solid #cbd5e1",
+                                                            background: isSel ? "#0b3d91" : "#fff",
+                                                            color: "#fff",
+                                                            display: "grid",
+                                                            placeItems: "center",
+                                                            flexShrink: 0
+                                                        }}>
+                                                            {isSel ? (
+                                                                <svg width="12" height="12" viewBox="0 0 24 24"
+                                                                     fill="none" stroke="currentColor" strokeWidth="3"
+                                                                     strokeLinecap="round" strokeLinejoin="round">
+                                                                    <polyline points="20 6 9 17 4 12"/>
+                                                                </svg>
+                                                            ) : null}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            });
+                                        })()}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={!selectedDirectUser}
+                                        onClick={() => selectedDirectUser && handleStartDirect(selectedDirectUser)}
+                                        style={{
+                                            width: "100%",
+                                            height: 48,
+                                            padding: "0 20px",
+                                            borderRadius: 12,
+                                            border: "none",
+                                            background: selectedDirectUser ? "linear-gradient(to bottom, #1049a9, #0b3d91)" : "#cbd5e1",
+                                            color: "#fff",
+                                            fontSize: 14.5,
+                                            fontWeight: 600,
+                                            letterSpacing: "-0.01em",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            textAlign: "center",
+                                            boxShadow: "0 1px 2px rgba(15, 23, 42, 0.08)",
+                                            cursor: selectedDirectUser ? "pointer" : "not-allowed",
+                                            fontFamily: "inherit"
+                                        }}
+                                    >
+                                        {selectedDirectUser ? "Start Direct Chat" : "Start Chat"}
+                                    </button>
                                 </div>
                             ) : (
                                 <form onSubmit={handleCreateGroup}
-                                      style={{display: "flex", flexDirection: "column", gap: 12}}>
-                                    <input className="i" placeholder="Group name..." value={groupName}
-                                           onChange={e => setGroupName(e.target.value)}/>
+                                      style={{display: "flex", flexDirection: "column", gap: 10}}>
                                     {/* Search + Select visible / Clear All icon buttons */}
                                     <div style={{display: "flex", alignItems: "center", gap: 6}}>
                                         <input
@@ -2316,11 +2696,23 @@ export function Messages() {
 
                                     {/* Member rows */}
                                     <div style={{
-                                        maxHeight: 210,
+                                        height: 260,
                                         overflowY: "auto",
                                         border: "1px solid var(--border)",
                                         borderRadius: 10
                                     }}>
+                                        <div style={{
+                                            padding: "8px 10px",
+                                            borderBottom: "1px solid var(--border2)",
+                                            position: "sticky",
+                                            top: 0,
+                                            background: "var(--surface)",
+                                            zIndex: 1
+                                        }}>
+                                            <input className="i" placeholder="Group name..." value={groupName}
+                                                   onChange={e => setGroupName(e.target.value)}
+                                                   style={{fontSize: 12.5}}/>
+                                        </div>
                                         {teammates
                                             .filter(u => {
                                                 const q = groupMemberSearch.trim().toLowerCase();
@@ -2419,19 +2811,100 @@ export function Messages() {
 
                                     {/* Selected Members Summary Tray */}
                                     <div style={{
-                                        background: "var(--surface2)",
-                                        border: "1px solid var(--border)",
-                                        borderRadius: 10,
-                                        padding: "8px 10px"
+                                        background: "#fff",
+                                        border: "1px solid rgba(226, 232, 240, 0.9)",
+                                        borderRadius: 12,
+                                        padding: "10px 16px"
                                     }}>
                                         <div style={{
                                             display: "flex",
                                             justifyContent: "space-between",
                                             alignItems: "center",
                                             fontSize: 12,
-                                            marginBottom: selectedMembers.length ? 6 : 0
+                                            marginBottom: 0
                                         }}>
-                                            <span style={{fontWeight: 700}}>Selected Members: {selectedMembers.length} / 50</span>
+                                            <div style={{display: "flex", alignItems: "center", gap: 6}}>
+                                                <span style={{fontSize: 13.5, fontWeight: 600, color: "#0b1736"}}>Selected Members: {selectedMembers.length} / 50</span>
+                                                <div
+                                                    style={{
+                                                        position: "relative",
+                                                        display: "inline-flex",
+                                                        alignItems: "center"
+                                                    }}
+                                                    onMouseEnter={() => setShowSelectedPopover(true)}
+                                                    onMouseLeave={() => setShowSelectedPopover(false)}
+                                                >
+                                                    <span
+                                                        style={{
+                                                            width: 16,
+                                                            height: 16,
+                                                            borderRadius: "50%",
+                                                            background: "#e2e8f0",
+                                                            color: "#475569",
+                                                            fontSize: 10.5,
+                                                            fontWeight: 700,
+                                                            display: "inline-grid",
+                                                            placeItems: "center",
+                                                            cursor: "pointer"
+                                                        }}
+                                                        aria-label="View selected members"
+                                                    >
+                                                        i
+                                                    </span>
+                                                    {showSelectedPopover ? (
+                                                        <div style={{
+                                                            position: "absolute",
+                                                            bottom: "100%",
+                                                            left: 0,
+                                                            paddingBottom: 8,
+                                                            zIndex: 30
+                                                        }}>
+                                                            <div style={{
+                                                                minWidth: 210,
+                                                                maxWidth: 280,
+                                                                maxHeight: 160,
+                                                                overflowY: "auto",
+                                                                background: "#fff",
+                                                                border: "1px solid #cbd5e1",
+                                                                borderRadius: 10,
+                                                                padding: "8px 10px",
+                                                                boxShadow: "0 10px 25px rgba(15, 23, 42, 0.16)",
+                                                                fontSize: 12,
+                                                                color: "#0b1736"
+                                                            }}>
+                                                                <div style={{
+                                                                    fontWeight: 700,
+                                                                    marginBottom: 4,
+                                                                    color: "#475569",
+                                                                    fontSize: 11
+                                                                }}>
+                                                                    Selected Users ({selectedMembers.length})
+                                                                </div>
+                                                                {selectedMembers.length === 0 ? (
+                                                                    <div className="muted" style={{fontSize: 11.5}}>No
+                                                                        members selected yet.</div>
+                                                                ) : (
+                                                                    <div style={{
+                                                                        display: "flex",
+                                                                        flexDirection: "column",
+                                                                        gap: 3
+                                                                    }}>
+                                                                        {selectedMembers.map(id => {
+                                                                            const member = teammates.find(u => u.id === id);
+                                                                            return (
+                                                                                <div key={id} className="ellipsis"
+                                                                                     style={{fontSize: 12}}>
+                                                                                    • {member?.name || `User #${id}`}
+                                                                                </div>
+                                                                            );
+                                                                        })}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    ) : null}
+                                                </div>
+                                            </div>
                                             {selectedMembers.length > 0 ? (
                                                 <button
                                                     type="button"
@@ -2443,67 +2916,31 @@ export function Messages() {
                                                 </button>
                                             ) : null}
                                         </div>
-                                        {selectedMembers.length > 0 ? (
-                                            <div style={{
-                                                display: "flex",
-                                                flexWrap: "wrap",
-                                                gap: 6,
-                                                maxHeight: 84,
-                                                overflowY: "auto"
-                                            }}>
-                                                {selectedMembers.map(id => {
-                                                    const u = teammates.find(x => Number(x.id) === Number(id));
-                                                    if (!u) return null;
-                                                    return (
-                                                        <span
-                                                            key={id}
-                                                            style={{
-                                                                display: "inline-flex",
-                                                                alignItems: "center",
-                                                                gap: 5,
-                                                                background: "#ffffff",
-                                                                border: "1px solid var(--border)",
-                                                                borderRadius: 999,
-                                                                padding: "2px 8px 2px 3px",
-                                                                fontSize: 11.5,
-                                                                fontWeight: 600
-                                                            }}
-                                                        >
-                              <span style={{
-                                  width: 18,
-                                  height: 18,
-                                  borderRadius: "50%",
-                                  background: "var(--navy)",
-                                  color: "#fff",
-                                  display: "grid",
-                                  placeItems: "center",
-                                  fontSize: 9,
-                                  fontWeight: 700
-                              }}>
-                                {(u.name || "U").slice(0, 2).toUpperCase()}
-                              </span>
-                                                            {(u.name || "").split(" ")[0]}
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setSelectedMembers(prev => prev.filter(x => x !== id))}
-                                                                style={{
-                                                                    background: "transparent",
-                                                                    border: "none",
-                                                                    cursor: "pointer",
-                                                                    color: "#64748b",
-                                                                    padding: 0,
-                                                                    fontSize: 12
-                                                                }}
-                                                            >
-                                &times;
-                              </button>
-                            </span>
-                                                    );
-                                                })}
-                                            </div>
-                                        ) : null}
                                     </div>
-                                    <button className="btn btn-primary" type="submit">Create Group</button>
+                                    <button
+                                        type="submit"
+                                        style={{
+                                            width: "100%",
+                                            height: 48,
+                                            padding: "0 20px",
+                                            borderRadius: 12,
+                                            border: "none",
+                                            background: "linear-gradient(to bottom, #1049a9, #0b3d91)",
+                                            color: "#fff",
+                                            fontSize: 14.5,
+                                            fontWeight: 600,
+                                            letterSpacing: "-0.01em",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            textAlign: "center",
+                                            boxShadow: "0 1px 2px rgba(15, 23, 42, 0.08)",
+                                            cursor: "pointer",
+                                            fontFamily: "inherit"
+                                        }}
+                                    >
+                                        Create Group
+                                    </button>
                                 </form>
                             )}
                         </div>

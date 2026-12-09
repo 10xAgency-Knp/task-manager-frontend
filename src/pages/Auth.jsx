@@ -198,10 +198,20 @@ function AuthShell({children}) {
  * Inline alert box for error or success notifications in auth screens.
  */
 function AlertBox({msg, good}) {
-    if (!msg) return null;
+    useEffect(() => {
+        if (!msg || good) return;
+        if (typeof showErrorToast === "function") {
+            showErrorToast(msg);
+        }
+        if (appStore.authMsg === msg) {
+            setStoreState({authMsg: ""});
+        }
+    }, [msg, good]);
+
+    if (!msg || !good) return null;
     return (
-        <div className={`alert-box${good ? " good" : ""}`}>
-            <Icon name={good ? "check" : "alert"}/>
+        <div className="alert-box good">
+            <Icon name="check"/>
             <span>{msg}</span>
         </div>
     );
@@ -265,6 +275,16 @@ export function Login() {
 
     const passwordInputRef = useRef(null);
     const emailInputRef = useRef(null);
+    const lastLockoutNotifiedRef = useRef(false);
+
+    useEffect(() => {
+        if (!appStore.authMsg || appStore.authGood) return;
+        const timer = setTimeout(() => {
+            appStore.authMsg = "";
+            emitStoreChange();
+        }, 5000);
+        return () => clearTimeout(timer);
+    }, [appStore.authMsg, appStore.authGood]);
 
     // Synchronize lockout countdown from localStorage so it persists across refreshes
     const checkLockout = (activeEmail = email) => {
@@ -289,10 +309,10 @@ export function Login() {
                     setLockoutSeconds(remaining);
                     const storedTotal = Number(localStorage.getItem(`login_lockout_total_${targetEmail}`)) || 300;
                     setTotalLockoutSeconds(storedTotal);
-                    setStoreState({
-                        authMsg: "Too many failed login attempts. Please wait for the lockout period to end.",
-                        authGood: false,
-                    });
+                    if (!lastLockoutNotifiedRef.current) {
+                        lastLockoutNotifiedRef.current = true;
+                        showErrorToast("Too many failed login attempts. Please wait for the lockout period to end.");
+                    }
                     return remaining;
                 } else {
                     if (targetEmail) {
@@ -303,11 +323,9 @@ export function Login() {
                     localStorage.removeItem("login_lockout_email");
                     localStorage.removeItem("last_locked_email");
                     setLockoutSeconds(0);
-                    if (appStore.authMsg && appStore.authMsg.includes("Too many failed login attempts")) {
-                        setStoreState({
-                            authMsg: "Lockout expired. You may now attempt to sign in again.",
-                            authGood: true,
-                        });
+                    if (lastLockoutNotifiedRef.current) {
+                        lastLockoutNotifiedRef.current = false;
+                        showToast("Lockout expired. You may now attempt to sign in again.", "ok");
                     }
                 }
             } else {

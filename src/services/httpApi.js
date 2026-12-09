@@ -316,6 +316,37 @@ export async function fetchCurrentUserProfile(config = {}) {
  *
  * @returns {Promise<Object>}
  */
+export async function fetchTasksPage(page = 1, perPage = 50, extraParams = {}) {
+  const endpoint = canViewModule("all_tasks") ? "/all-tasks" : "/my-tasks";
+  const qs = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+  if (extraParams.letters) qs.set("letters", extraParams.letters);
+  const res = await httpGet(`${endpoint}?${qs.toString()}`);
+  const raw = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.all_my_tasks) ? res.all_my_tasks : []));
+  const pagination = res?.last_page
+    ? {
+        current_page: Number(res.current_page || page),
+        last_page: Number(res.last_page || 1),
+        per_page: Number(res.per_page || perPage),
+        total: Number(res.total || raw.length),
+      }
+    : { current_page: 1, last_page: 1, per_page: raw.length || perPage, total: raw.length };
+  return {
+    tasks: raw.map(transformTaskFromApi),
+    pagination,
+    availableLetters: Array.isArray(res?.available_letters) ? res.available_letters : null,
+  };
+}
+
+export async function fetchProjectsPage(page = 1, perPage = 50) {
+  const res = await httpGet(`/projects?page=${page}&per_page=${perPage}`);
+  const raw = Array.isArray(res?.data) ? res.data : [];
+  return {
+    projects: raw.map(transformProjectFromApi),
+    pagination: res?.pagination || { current_page: page, last_page: 1, per_page: perPage, total: raw.length },
+    summary: res?.summary || null,
+  };
+}
+
 export async function fetchDashboardData() {
   if (!canViewModule("dashboard")) {
     return null;
@@ -366,9 +397,10 @@ export async function fetchWorkspaceData() {
   const canViewNotifs = isSuper || canViewModule("notifications", transformedUser);
   const canViewAudit = isSuper || canViewModule("audit_log", transformedUser);
 
-  const [tasksRes, assignedByMeRes, projectsRes, membersRes, assignableRes, dealsRes, notifsRes, auditLogsRes] =
+  const [tasksRes, myTasksRes, assignedByMeRes, projectsRes, membersRes, assignableRes, dealsRes, notifsRes, auditLogsRes] =
     await Promise.allSettled([
       tasksUrl ? httpGet(tasksUrl) : Promise.resolve([]),
+      (canViewAllTasks && canViewMyTasks) ? httpGet("/my-tasks") : Promise.resolve(null),
       (!canViewAllTasks && canViewAssignedByMe) ? httpGet("/assigned-by-me") : Promise.resolve(null),
       canViewProjects ? httpGet("/projects") : Promise.resolve({ data: [] }),
       canViewMembers ? httpGet("/members") : Promise.resolve({}),
@@ -381,13 +413,20 @@ export async function fetchWorkspaceData() {
     ]);
 
   const primaryRawTasks = tasksRes.status === "fulfilled"
-    ? (Array.isArray(tasksRes.value) ? tasksRes.value : (Array.isArray(tasksRes.value?.all_my_tasks) ? tasksRes.value.all_my_tasks : []))
+    ? (Array.isArray(tasksRes.value)
+        ? tasksRes.value
+        : (Array.isArray(tasksRes.value?.data)
+            ? tasksRes.value.data
+            : (Array.isArray(tasksRes.value?.all_my_tasks) ? tasksRes.value.all_my_tasks : [])))
+    : [];
+  const extraRawMyTasks = myTasksRes.status === "fulfilled" && myTasksRes.value
+    ? (Array.isArray(myTasksRes.value?.all_my_tasks) ? myTasksRes.value.all_my_tasks : (Array.isArray(myTasksRes.value) ? myTasksRes.value : []))
     : [];
   const extraRawAssigned = assignedByMeRes.status === "fulfilled" && assignedByMeRes.value
     ? (Array.isArray(assignedByMeRes.value?.assigned_by_me) ? assignedByMeRes.value.assigned_by_me : (Array.isArray(assignedByMeRes.value) ? assignedByMeRes.value : []))
     : [];
   const seenTaskIds = new Set();
-  const rawTasks = [...primaryRawTasks, ...extraRawAssigned].filter((t) => {
+  const rawTasks = [...primaryRawTasks, ...extraRawMyTasks, ...extraRawAssigned].filter((t) => {
     const id = t?.tsk_id ?? t?.id;
     if (!id || seenTaskIds.has(id)) return false;
     seenTaskIds.add(id);
@@ -469,6 +508,23 @@ export async function fetchWorkspaceData() {
     users: transformedUsers,
   });
 
+  const tasksPagination = tasksRes.status === "fulfilled" && tasksRes.value?.last_page
+    ? {
+        current_page: Number(tasksRes.value.current_page || 1),
+        last_page: Number(tasksRes.value.last_page || 1),
+        per_page: Number(tasksRes.value.per_page || 50),
+        total: Number(tasksRes.value.total || transformedTasks.length),
+      }
+    : { current_page: 1, last_page: 1, per_page: transformedTasks.length || 50, total: transformedTasks.length };
+
+  const projectsPagination = projectsRes.status === "fulfilled" && projectsRes.value?.pagination
+    ? projectsRes.value.pagination
+    : { current_page: 1, last_page: 1, per_page: transformedProjects.length || 50, total: transformedProjects.length };
+
+  const projectsSummary = projectsRes.status === "fulfilled" && projectsRes.value?.summary
+    ? projectsRes.value.summary
+    : null;
+
   return {
     ok: true,
     data: {
@@ -478,7 +534,10 @@ export async function fetchWorkspaceData() {
       userDirectory,
       assignable: assignableUserIds.length > 0 ? assignableUserIds : transformedUsers.map((u) => u.id),
       projects: transformedProjects,
+      projectsPagination,
+      projectsSummary,
       tasks: transformedTasks,
+      tasksPagination,
       deals: transformedDeals,
       notifications: transformedNotifications,
       unread: unreadCount,

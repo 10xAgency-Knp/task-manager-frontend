@@ -7,7 +7,9 @@
  * 3. Deals: Sales pipeline tracker with open pipeline value, weighted value, win rate, and deal stages
  */
 import { useState } from "react";
+import { LetterFilterPopover, filterByLetterSelection, scrollAndHighlightLabel } from "../components/LetterFilterPopover.jsx";
 import {appStore, emitStoreChange} from "../store/appStore.js";
+import {fetchProjectsPage} from "../services/httpApi.js";
 import {Icon} from "../components/Icon.jsx";
 import {
     calculateProjectStatistics,
@@ -62,6 +64,8 @@ const PROJECTS_PER_PAGE = 24;
 
 export function Projects() {
     const [projectPage, setProjectPage] = useState(1);
+    const [letterFilter, setLetterFilter] = useState([]);
+    const [letterMode, setLetterMode] = useState("filter");
     const projectList = appStore.database.projects || [];
     const activeTabId = ["all", "active", "risk", "completed"].includes(appStore.taskFilters.activeTab)
         ? appStore.taskFilters.activeTab
@@ -75,7 +79,8 @@ export function Projects() {
     ];
 
     const currentTabConfig = projectTabs.find(tab => tab.id === activeTabId) || projectTabs[0];
-    const displayedProjects = projectList.filter(currentTabConfig.filterFn);
+    const tabProjects = projectList.filter(currentTabConfig.filterFn);
+    const displayedProjects = filterByLetterSelection(tabProjects, letterFilter, letterMode, p => p.name || p.id || "");
 
     return (
         <>
@@ -93,6 +98,25 @@ export function Projects() {
                         </button>
                     ))}
                 </div>
+                <LetterFilterPopover
+                    items={tabProjects}
+                    availableLetters={letterMode === "filter" ? appStore.database.projectsAvailableLetters : null}
+                    getLabel={p => p.name || p.id || ""}
+                    selectedLetters={letterFilter}
+                    onChangeSelectedLetters={setLetterFilter}
+                    mode={letterMode}
+                    onChangeMode={setLetterMode}
+                    onJumpToItem={target => {
+                        const idx = tabProjects.findIndex(p => p.id === target.id);
+                        if (idx >= 0) {
+                            const targetPage = Math.floor(idx / PROJECTS_PER_PAGE) + 1;
+                            if (targetPage !== projectPage) {
+                                setProjectPage(targetPage);
+                            }
+                            setTimeout(() => scrollAndHighlightLabel(target.name || target.id || ""), 60);
+                        }
+                    }}
+                />
 
                 <span className="spacer"/>
 
@@ -272,7 +296,30 @@ export function Projects() {
                         );
                     })}
                 </div>
-                {displayedProjects.length > PROJECTS_PER_PAGE ? (
+                {(appStore.projectsPagination || appStore.database?.projectsPagination)?.last_page > 1 ? (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 18, padding: "10px 4px" }}>
+                        <span className="muted" style={{ fontSize: 12.5 }}>
+                            Page {(appStore.projectsPagination || appStore.database?.projectsPagination).current_page} of {(appStore.projectsPagination || appStore.database?.projectsPagination).last_page} ({(appStore.projectsPagination || appStore.database?.projectsPagination).total} total projects)
+                        </span>
+                        <PaginationControls
+                            page={(appStore.projectsPagination || appStore.database?.projectsPagination).current_page}
+                            pages={(appStore.projectsPagination || appStore.database?.projectsPagination).last_page}
+                            onPage={async (nextPage) => {
+                                const res = await fetchProjectsPage(nextPage);
+                                appStore.projects = res.projects;
+                                appStore.projectsPagination = res.pagination;
+                                appStore.projectsSummary = res.summary;
+                                if (appStore.database) {
+                                    appStore.database.projects = res.projects;
+                                    appStore.database.projectsPagination = res.pagination;
+                                    appStore.database.projectsSummary = res.summary;
+                                }
+                                emitStoreChange();
+                                window.scrollTo(0, 0);
+                            }}
+                        />
+                    </div>
+                ) : displayedProjects.length > PROJECTS_PER_PAGE ? (
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 18, padding: "10px 4px" }}>
                         <span className="muted" style={{ fontSize: 12.5 }}>
                             Showing {(projectPage - 1) * PROJECTS_PER_PAGE + 1}–{Math.min(projectPage * PROJECTS_PER_PAGE, displayedProjects.length)} of {displayedProjects.length}
@@ -566,6 +613,8 @@ export function ProjectDetail({id}) {
    ========================================================================== */
 
 export function Deals() {
+    const [letterFilter, setLetterFilter] = useState([]);
+    const [letterMode, setLetterMode] = useState("filter");
     if (!can.deals()) {
         return <AccessDeniedBox message="You do not have access to the sales pipeline."/>;
     }
@@ -590,11 +639,12 @@ export function Deals() {
         ? Math.round((wonDeals.length / totalResolvedDeals) * 100)
         : 0;
 
-    const displayedDeals = dealsList.filter(deal => {
+    const tabDeals = dealsList.filter(deal => {
         if (currentTab === "all") return true;
         if (currentTab === "open") return deal.stage !== "Won" && deal.stage !== "Lost";
         return deal.stage === currentTab;
     });
+    const displayedDeals = filterByLetterSelection(tabDeals, letterFilter, letterMode, d => d.name || d.account || "");
 
     return (
         <>
@@ -656,6 +706,14 @@ export function Deals() {
                         );
                     })}
                 </div>
+                <LetterFilterPopover
+                    items={tabDeals}
+                    getLabel={d => d.name || d.account || ""}
+                    selectedLetters={letterFilter}
+                    onChangeSelectedLetters={setLetterFilter}
+                    mode={letterMode}
+                    onChangeMode={setLetterMode}
+                />
 
                 <span className="spacer"/>
 

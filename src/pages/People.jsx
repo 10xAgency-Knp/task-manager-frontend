@@ -8,6 +8,7 @@
  * 4. Settings: Personal profile photo uploads (canvas center-crop resize), Web Push configuration, and password changes
  */
 import {useEffect, useRef, useState} from "react";
+import { LetterFilterPopover, filterByLetterSelection } from "../components/LetterFilterPopover.jsx";
 import {appStore, emitStoreChange, showErrorToast, showToast} from "../store/appStore.js";
 import {API} from "../services/api.js";
 import {Icon} from "../components/Icon.jsx";
@@ -77,6 +78,8 @@ export function Members() {
     const [searchQuery, setSearchQuery] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
     const [statusFilter, setStatusFilter] = useState("all");
+    const [letterFilter, setLetterFilter] = useState([]);
+    const [letterMode, setLetterMode] = useState("filter");
 
     const currentUserId = appStore.currentUser?.id;
     let membersList = getTeamUsers().sort((a, b) =>
@@ -177,11 +180,20 @@ export function Members() {
                             setSearchQuery("");
                             setRoleFilter("all");
                             setStatusFilter("all");
+                            setLetterFilter([]);
                         }}
                     >
                         Clear
                     </button>
                 )}
+                <LetterFilterPopover
+                    items={filteredMembers}
+                    getLabel={u => u.name || ""}
+                    selectedLetters={letterFilter}
+                    onChangeSelectedLetters={setLetterFilter}
+                    mode={letterMode}
+                    onChangeMode={setLetterMode}
+                />
             </div>
 
             {filteredMembers.length === 0 ? (
@@ -192,7 +204,7 @@ export function Members() {
                 />
             ) : (
                 <div className="grid-3">
-                    {filteredMembers.map(memberUser => {
+                    {filterByLetterSelection(filteredMembers, letterFilter, letterMode, u => u.name || "").map(memberUser => {
                         const workload = getUserWorkloadMetrics(memberUser.id);
                         const contactInfo = [memberUser.phone, memberUser.city].filter(Boolean).join(" · ");
                         const managerUser = memberUser.reportsTo ? getUserById(memberUser.reportsTo) : null;

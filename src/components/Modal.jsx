@@ -231,7 +231,7 @@ export function ModalHost() {
   const currentModal = appStore.activeModal;
   const hasOpenModal = Boolean(currentModal || appStore.confirmModalStack.length);
 
-  // Freeze background scroll whenever any modal is open
+  // Freeze background scroll whenever any modal is open while preserving scroll position
   useEffect(() => {
     if (!hasOpenModal) return;
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -239,14 +239,26 @@ export function ModalHost() {
     const mainContent = document.querySelector(".content");
     const prevContentOverflow = mainContent ? mainContent.style.overflow : "";
 
+    const prevHtmlScroll = document.documentElement.scrollTop;
+    const prevBodyScroll = document.body.scrollTop;
+    const prevContentScroll = mainContent ? mainContent.scrollTop : 0;
+
     document.documentElement.style.overflow = "hidden";
     document.body.style.overflow = "hidden";
     if (mainContent) mainContent.style.overflow = "hidden";
+
+    document.documentElement.scrollTop = prevHtmlScroll;
+    document.body.scrollTop = prevBodyScroll;
+    if (mainContent) mainContent.scrollTop = prevContentScroll;
 
     return () => {
       document.documentElement.style.overflow = prevHtmlOverflow;
       document.body.style.overflow = prevBodyOverflow;
       if (mainContent) mainContent.style.overflow = prevContentOverflow;
+
+      document.documentElement.scrollTop = prevHtmlScroll;
+      document.body.scrollTop = prevBodyScroll;
+      if (mainContent) mainContent.scrollTop = prevContentScroll;
     };
   }, [hasOpenModal]);
 

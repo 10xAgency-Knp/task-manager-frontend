@@ -11,7 +11,8 @@
  */
 
 import {useEffect, useRef, useState} from "react";
-import {appStore, emitStoreChange, showErrorToast, showToast} from "../store/appStore.js";
+import { LetterFilterPopover, filterByLetterSelection } from "../components/LetterFilterPopover.jsx";
+import {appStore, emitStoreChange, showErrorToast, showToast, useAppStore} from "../store/appStore.js";
 import {API, CONFIG} from "../services/api.js";
 import {Icon} from "../components/Icon.jsx";
 import {canPerform, debounce, formatDateTime, formatPlural, isAdminUser} from "../utils/helpers.js";
@@ -247,6 +248,8 @@ export function Permissions() {
     const [permissionsData, fetchError, reloadPermissions] = useServerData(() => API.permissions(), []);
     const [nameFilter, setNameFilter] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
+    const [letterFilter, setLetterFilter] = useState([]);
+    const [letterMode, setLetterMode] = useState("filter");
 
     if (!canPerform.permissions()) {
         return <AccessDeniedBox
@@ -442,11 +445,20 @@ export function Permissions() {
                         onClick={() => {
                             setNameFilter("");
                             setRoleFilter("all");
+                            setLetterFilter([]);
                         }}
                     >
                         Clear
                     </button>
                 )}
+                <LetterFilterPopover
+                    items={permissionsData.users || []}
+                    getLabel={u => u.name || ""}
+                    selectedLetters={letterFilter}
+                    onChangeSelectedLetters={setLetterFilter}
+                    mode={letterMode}
+                    onChangeMode={setLetterMode}
+                />
             </div>
 
             <div className="card">
@@ -463,11 +475,16 @@ export function Permissions() {
                         <tbody>
                         {(() => {
                             const q = nameFilter.trim().toLowerCase();
-                            const filtered = permissionsData.users.filter(user => {
-                                const matchesRole = roleFilter === "all" || String(user.role || "").toLowerCase() === roleFilter;
-                                const matchesName = !q || [user.name, user.email, user.designation].some(v => String(v || "").toLowerCase().includes(q));
-                                return matchesRole && matchesName;
-                            });
+                            const filtered = filterByLetterSelection(
+                                permissionsData.users.filter(user => {
+                                    const matchesRole = roleFilter === "all" || String(user.role || "").toLowerCase() === roleFilter;
+                                    const matchesName = !q || [user.name, user.email, user.designation].some(v => String(v || "").toLowerCase().includes(q));
+                                    return matchesRole && matchesName;
+                                }),
+                                letterFilter,
+                                letterMode,
+                                u => u.name || ""
+                            );
                             if (!filtered.length) {
                                 return (
                                     <tr>
@@ -1125,6 +1142,35 @@ function formatAuditFieldLabel(rawKey) {
         .join(" ");
 }
 
+const AUDIT_USER_ID_KEYS = new Set([
+    "tsk_assigned_by", "assigned_by", "pro_manager", "manager",
+    "usr_id", "user_id", "tsa_usr_id", "pmb_usr_id",
+    "ssp_owner_id", "owner_id", "owner", "pro_owner",
+    "atc_uploaded_by", "uploaded_by", "usr_reporting_to", "reporting_to",
+    "alg_usr_id", "assignees", "created_by", "updated_by"
+]);
+const AUDIT_TASK_ID_KEYS = new Set(["tsk_id", "task_id", "stk_tsk_id", "tsa_tsk_id", "atc_tsk_id"]);
+const AUDIT_PROJECT_ID_KEYS = new Set(["pro_id", "project_id", "tsk_pro_id", "pmb_pro_id", "atc_pro_id"]);
+
+function resolveAuditEntityLabel(key, rawId) {
+    const idNum = Number(String(rawId ?? "").replace(/^\D+/, ""));
+    if (!Number.isFinite(idNum) || idNum <= 0) return String(rawId);
+
+    if (AUDIT_USER_ID_KEYS.has(key)) {
+        const user = (appStore.users || []).find(u => Number(String(u.id ?? u.usr_id ?? "").replace(/^\D+/, "")) === idNum);
+        if (user) return user.name || user.usr_name || String(rawId);
+    }
+    if (AUDIT_TASK_ID_KEYS.has(key)) {
+        const task = (appStore.tasks || []).find(t => Number(String(t.id ?? t.tsk_id ?? "").replace(/^\D+/, "")) === idNum);
+        if (task) return task.code || task.tsk_code || String(rawId);
+    }
+    if (AUDIT_PROJECT_ID_KEYS.has(key)) {
+        const project = (appStore.projects || []).find(p => Number(String(p.id ?? p.pro_id ?? "").replace(/^\D+/, "")) === idNum);
+        if (project) return project.code || project.pro_code || String(rawId);
+    }
+    return String(rawId);
+}
+
 /**
  * Formats values for audit log inspection into user-friendly text.
  */
@@ -1143,10 +1189,15 @@ function formatAuditFieldValue(key, val) {
     }
     if (Array.isArray(val)) {
         if (val.length === 0) return <span className="muted">None</span>;
-        return val.map(item => (typeof item === "object" ? JSON.stringify(item) : String(item))).join(", ");
+        return val
+            .map(item => (typeof item === "object" ? JSON.stringify(item) : resolveAuditEntityLabel(key, item)))
+            .join(", ");
     }
     if (typeof val === "object") {
         return JSON.stringify(val);
+    }
+    if (AUDIT_USER_ID_KEYS.has(key) || AUDIT_TASK_ID_KEYS.has(key) || AUDIT_PROJECT_ID_KEYS.has(key)) {
+        return resolveAuditEntityLabel(key, val);
     }
     const strVal = String(val);
     if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(strVal)) {
@@ -1172,6 +1223,148 @@ function tryParseJson(val) {
         }
     }
     return val;
+}
+
+function formatAuditRecordId(row) {
+    const raw = row?.record_id;
+    if (raw === null || raw === undefined || raw === "") return "-";
+    const str = String(raw).trim();
+    if (/^user:\d+$/i.test(str)) {
+        const uid = str.split(":")[1];
+        const resolved = resolveAuditEntityLabel("usr_id", uid);
+        if (resolved !== uid) return resolved;
+        if (row?.user?.name && Number(row.user.id ?? row.user.usr_id) === Number(uid)) return row.user.name;
+        return resolved;
+    }
+    if (/^\d+$/.test(str)) {
+        const mod = String(row?.module || "").toLowerCase();
+        if (mod === "task") {
+            const parsedNew = tryParseJson(row?.new_values);
+            const parsedOld = tryParseJson(row?.old_values);
+            const code = parsedNew?.tsk_code || parsedNew?.task_code || parsedOld?.tsk_code || parsedOld?.task_code;
+            return code || resolveAuditEntityLabel("tsk_id", str);
+        }
+        if (mod === "project") {
+            const parsedNew = tryParseJson(row?.new_values);
+            const parsedOld = tryParseJson(row?.old_values);
+            const code = parsedNew?.pro_code || parsedNew?.project_code || parsedOld?.pro_code || parsedOld?.project_code;
+            return code || resolveAuditEntityLabel("pro_id", str);
+        }
+        if (mod === "user" || mod === "auth" || mod === "security") {
+            return resolveAuditEntityLabel("usr_id", str);
+        }
+    }
+    return str;
+}
+
+function openAuditDiffModal(row) {
+    const oldObj = tryParseJson(row.old_value);
+    const newObj = tryParseJson(row.new_value);
+    const isObjOld = oldObj && typeof oldObj === "object" && !Array.isArray(oldObj);
+    const isObjNew = newObj && typeof newObj === "object" && !Array.isArray(newObj);
+
+    const fieldKeys = [];
+    if (isObjOld) Object.keys(oldObj).forEach(k => { if (!fieldKeys.includes(k)) fieldKeys.push(k); });
+    if (isObjNew) Object.keys(newObj).forEach(k => { if (!fieldKeys.includes(k)) fieldKeys.push(k); });
+
+    openModal(
+        <ModalFrame
+            cls="modal-lg"
+            title={
+                <div>
+                    <div className="audit-modal-badges">
+                        <span className="audit-modal-badge is-action">{row.action}</span>
+                        <span className="audit-modal-badge">section: {row.module}</span>
+                        <span className="audit-modal-badge">record: {formatAuditRecordId(row)}</span>
+                        <span className="audit-modal-badge">{formatDateTime(row.at)}</span>
+                    </div>
+                    <div style={{fontSize: 15, fontWeight: 700, color: "#0f172a"}}>
+                        {row.description || "Activity Changes"}
+                    </div>
+                </div>
+            }
+            footer={
+                <div style={{display: "flex", justifyContent: "flex-end", width: "100%"}}>
+                    <button type="button" className="btn btn-primary" onClick={closeModal}>
+                        Done
+                    </button>
+                </div>
+            }
+        >
+                <div className="audit-actor-bar">
+                    <div>
+                        <strong style={{color: "#1e293b"}}>{row.user_name || "-"}</strong>{" "}
+                        {row.user_role ? <span className="muted">({row.user_role})</span> : null}
+                        {row.user_email ? <span> · {row.user_email}</span> : null}
+                    </div>
+                    {row.ip_address ? <div style={{fontSize: 11}}>IP: {row.ip_address}</div> : null}
+                </div>
+
+                {fieldKeys.length > 0 ? (
+                    <div className="audit-diff-table-wrap">
+                        <table className="audit-diff-table">
+                            <thead>
+                                <tr>
+                                    <th>Field</th>
+                                    <th>Status</th>
+                                    <th>Before</th>
+                                    <th>After</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {fieldKeys.map((key) => {
+                                    const hasBefore = isObjOld && Object.prototype.hasOwnProperty.call(oldObj, key) && oldObj[key] !== null && oldObj[key] !== undefined && oldObj[key] !== "";
+                                    const hasAfter = isObjNew && Object.prototype.hasOwnProperty.call(newObj, key) && newObj[key] !== null && newObj[key] !== undefined && newObj[key] !== "";
+                                    const beforeVal = hasBefore ? tryParseJson(oldObj[key]) : null;
+                                    const afterVal = hasAfter ? tryParseJson(newObj[key]) : null;
+                                    const beforeStr = hasBefore ? JSON.stringify(beforeVal) : "";
+                                    const afterStr = hasAfter ? JSON.stringify(afterVal) : "";
+
+                                    let status = "unchanged";
+                                    if (!hasBefore && hasAfter) status = "added";
+                                    else if (hasBefore && !hasAfter) status = "removed";
+                                    else if (beforeStr !== afterStr) status = "changed";
+
+                                    return (
+                                        <tr key={key}>
+                                            <td style={{fontWeight: 600, color: "#1e293b", whiteSpace: "nowrap"}}>
+                                                {formatAuditFieldLabel(key)}
+                                            </td>
+                                            <td style={{whiteSpace: "nowrap"}}>
+                                                <span className={`audit-status-badge ${status}`}>{status}</span>
+                                            </td>
+                                            <td className={`audit-cell-before ${status}`}>
+                                                {hasBefore ? formatAuditFieldValue(key, beforeVal) : <span className="muted">—</span>}
+                                            </td>
+                                            <td className={`audit-cell-after ${status}`}>
+                                                {hasAfter ? formatAuditFieldValue(key, afterVal) : <span className="muted">—</span>}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <div className="audit-diff-table-wrap">
+                        <table className="audit-diff-table">
+                            <thead>
+                                <tr>
+                                    <th>Before</th>
+                                    <th>After</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><AuditDiffValue value={row.old_value} /></td>
+                                    <td><AuditDiffValue value={row.new_value} /></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+        </ModalFrame>
+    );
 }
 
 /**
@@ -1220,6 +1413,7 @@ function AuditDiffValue({value}) {
  * Audit log page.
  */
 export function Audit() {
+    useAppStore();
     if (!appStore.admin) {
         appStore.admin = {
             perm: null,
@@ -1431,7 +1625,7 @@ export function Audit() {
                                             <span className="badge b-grey">{row.action}</span>
                                         </td>
                                         <td>{row.module}</td>
-                                        <td className="nowrap">{row.record_id || "-"}</td>
+                                        <td className="nowrap">{formatAuditRecordId(row)}</td>
                                         <td style={{minWidth: 260}}>
                                             {row.description || ""}
                                             {hasDiffValues && (
@@ -1440,12 +1634,9 @@ export function Audit() {
                                                     <button
                                                         type="button"
                                                         className="audit-toggle-link"
-                                                        onClick={() => {
-                                                            auditFilters.open[row.id] = !auditFilters.open[row.id];
-                                                            emitStoreChange();
-                                                        }}
+                                                        onClick={() => openAuditDiffModal(row)}
                                                     >
-                                                        {isExpanded ? "hide" : "show"} changes
+                                                        view changes
                                                     </button>
                                                 </>
                                             )}

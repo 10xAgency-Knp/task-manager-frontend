@@ -23,6 +23,8 @@ export const chatApi = {
   createGroup: payload => chatClient.post("/conversations/group", payload).then(r => r.data.data),
   updateParticipants: (convId, payload) =>
     chatClient.post(`/conversations/${convId}/participants`, payload).then(r => r.data.participants || []),
+  updateGroupName: (convId, name) =>
+    chatClient.patch(`/conversations/${convId}/name`, { name }).then(r => r.data.data),
   getMessages: (convId, page = 1) =>
     chatClient.get(`/conversations/${convId}/messages`, { params: { page } }).then(r => r.data),
   sendMessage: (convId, { body, attachment, replyToId, mentionedUserIds = [] }) => {

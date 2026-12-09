@@ -123,9 +123,11 @@ export function Dashboard() {
             : "you and your team"
         : "you";
 
-    const focusTasksList = (liveDashboard?.myFocusList?.length && !isTeamScopeSelected)
-        ? liveDashboard.myFocusList
-        : sortTasks(myOpenTasks).slice(0, 7);
+    const focusTasksList = isTeamScopeSelected
+        ? sortTasks(openTasks).slice(0, 7)
+        : (liveDashboard?.myFocusList?.length
+            ? liveDashboard.myFocusList
+            : sortTasks(myOpenTasks).slice(0, 7));
 
     const upcomingDeadlines = (liveDashboard?.upcomingDeadlines?.length && isTeamScopeSelected)
         ? liveDashboard.upcomingDeadlines

@@ -8,7 +8,9 @@
  * 4. TeamWorkload: Team member workload distribution metrics & upcoming deadlines
  */
 import {useEffect, useRef, useState} from "react";
+import { LetterFilterPopover, filterByLetterSelection, scrollAndHighlightLabel } from "../components/LetterFilterPopover.jsx";
 import {appStore, emitStoreChange, showErrorToast, showToast} from "../store/appStore.js";
+import {fetchTasksPage} from "../services/httpApi.js";
 import {API} from "../services/api.js";
 import {Icon} from "../components/Icon.jsx";
 import {
@@ -98,11 +100,122 @@ function getTaskListTabs() {
 
 const TASKS_PER_PAGE = 25;
 
+function applyDueDateSort(tasks, dueSort) {
+    if (dueSort === "none") {
+        return sortTasks(tasks.filter(t => !t.due));
+    }
+    if (dueSort === "asc" || dueSort === "desc") {
+        return [...tasks].sort((a, b) => {
+            if (!a.due && !b.due) return 0;
+            if (!a.due) return 1;
+            if (!b.due) return -1;
+            return dueSort === "asc"
+                ? String(a.due).localeCompare(String(b.due))
+                : String(b.due).localeCompare(String(a.due));
+        });
+    }
+    return sortTasks(tasks);
+}
+
+function DueDateSortControls({ value, onChange }) {
+    const toggle = mode => onChange(value === mode ? "" : mode);
+    const thumbIndex = value === "asc" ? 0 : value === "desc" ? 1 : value === "none" ? 2 : -1;
+    return (
+        <div
+            role="radiogroup"
+            aria-label="Due Date Filter Toggle"
+            style={{"--thumb-index": thumbIndex < 0 ? 0 : thumbIndex}}
+            className={`neu-track${thumbIndex < 0 ? " no-selection" : ""}`}
+        >
+            <span aria-hidden="true" className="neu-thumb"/>
+            <button
+                type="button"
+                role="radio"
+                aria-label="Earliest due date first"
+                aria-checked={value === "asc"}
+                className={`neu-option-btn${value === "asc" ? " is-active" : ""}`}
+                onClick={() => toggle("asc")}
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/>
+                    <path d="M3.5 9.5h17"/>
+                    <path d="M8 2.5v3.5"/>
+                    <path d="M16 2.5v3.5"/>
+                    <path d="m8 17 3-3 2 2 3.5-3.5"/>
+                    <path d="M14 12.5h2.5V15"/>
+                </svg>
+                <span className="neu-tooltip" aria-hidden="true">Earliest due date first</span>
+            </button>
+            <button
+                type="button"
+                role="radio"
+                aria-label="Latest due date first"
+                aria-checked={value === "desc"}
+                className={`neu-option-btn${value === "desc" ? " is-active" : ""}`}
+                onClick={() => toggle("desc")}
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/>
+                    <path d="M3.5 9.5h17"/>
+                    <path d="M8 2.5v3.5"/>
+                    <path d="M16 2.5v3.5"/>
+                    <path d="m8 12.5 3 3 2-2 3.5 3.5"/>
+                    <path d="M14 17h2.5v-2.5"/>
+                </svg>
+                <span className="neu-tooltip" aria-hidden="true">Latest due date first</span>
+            </button>
+            <button
+                type="button"
+                role="radio"
+                aria-label="Tasks with no due date"
+                aria-checked={value === "none"}
+                className={`neu-option-btn${value === "none" ? " is-active" : ""}`}
+                onClick={() => toggle("none")}
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/>
+                    <path d="M3.5 9.5h17"/>
+                    <path d="M8 2.5v3.5"/>
+                    <path d="M16 2.5v3.5"/>
+                    <path d="m9.7 12.7 4.6 4.6"/>
+                    <path d="m14.3 12.7-4.6 4.6"/>
+                </svg>
+                <span className="neu-tooltip" aria-hidden="true">Tasks with no due date</span>
+            </button>
+        </div>
+    );
+}
+
 export function TaskList({scope}) {
     const [taskPage, setTaskPage] = useState(1);
     const taskFilters = appStore.taskFilters;
     const currentUser = appStore.currentUser;
     const [searchInputText, setSearchInputText] = useState(taskFilters.searchQuery);
+    const [dueSort, setDueSort] = useState("");
+    const [letterFilter, setLetterFilter] = useState([]);
+    const [letterMode, setLetterMode] = useState("filter");
+    const letterFilterMountedRef = useRef(false);
+
+    useEffect(() => {
+        if (scope !== "all") return;
+        if (!letterFilterMountedRef.current) {
+            letterFilterMountedRef.current = true;
+            if (letterFilter.length === 0) return;
+        }
+        if (letterMode !== "filter") return;
+        const letters = letterFilter.join(",");
+        fetchTasksPage(1, 50, letters ? { letters } : {}).then(res => {
+            if (res?.tasks) {
+                appStore.database.tasks = res.tasks;
+                appStore.database.tasksPagination = res.pagination;
+                if (res.availableLetters) {
+                    appStore.database.tasksAvailableLetters = res.availableLetters;
+                }
+                setTaskPage(1);
+                emitStoreChange();
+            }
+        }).catch(() => {});
+    }, [scope, letterFilter, letterMode]);
     const debounceTimerRef = useRef(null);
 
     const baseTasks =
@@ -256,12 +369,14 @@ export function TaskList({scope}) {
                         ))}
                     </select>
 
-                    {isAnyFilterActive ? (
+                    {isAnyFilterActive || dueSort ? (
                         <button
                             className="btn btn-ghost btn-sm"
                             id="clrF"
                             onClick={() => {
                                 setSearchInputText("");
+                                setDueSort("");
+                                setLetterFilter([]);
                                 updateTaskFilters({
                                     searchQuery: "",
                                     projectFilter: "",
@@ -275,13 +390,37 @@ export function TaskList({scope}) {
                         </button>
                     ) : null}
 
+                    <DueDateSortControls value={dueSort} onChange={setDueSort}/>
+                    <LetterFilterPopover
+                        items={scope === "all"
+                            ? applyDueDateSort(filteredTasks, dueSort).slice((taskPage - 1) * TASKS_PER_PAGE, taskPage * TASKS_PER_PAGE)
+                            : applyDueDateSort(filteredTasks, dueSort)}
+                        availableLetters={scope === "all" && letterMode === "filter" ? appStore.database.tasksAvailableLetters : null}
+                        getLabel={t => t.title || t.code || ""}
+                        selectedLetters={letterFilter}
+                        onChangeSelectedLetters={setLetterFilter}
+                        mode={letterMode}
+                        onChangeMode={setLetterMode}
+                        onJumpToItem={scope === "all" ? undefined : target => {
+                            const sorted = applyDueDateSort(filteredTasks, dueSort);
+                            const idx = sorted.findIndex(t => t.id === target.id);
+                            if (idx >= 0) {
+                                const targetPage = Math.floor(idx / TASKS_PER_PAGE) + 1;
+                                if (targetPage !== taskPage) {
+                                    setTaskPage(targetPage);
+                                }
+                                setTimeout(() => scrollAndHighlightLabel(target.title || target.code || ""), 60);
+                            }
+                        }}
+                    />
+
                     <span className="muted" style={{fontSize: 12, marginLeft: "auto"}}>
             {pluralize(filteredTasks.length, "task")}
           </span>
                 </div>
 
                 <TaskTable
-                    list={sortTasks(filteredTasks).slice((taskPage - 1) * TASKS_PER_PAGE, taskPage * TASKS_PER_PAGE)}
+                    list={applyDueDateSort(filterByLetterSelection(filteredTasks, letterFilter, letterMode, t => t.title || t.code || ""), dueSort).slice((taskPage - 1) * TASKS_PER_PAGE, taskPage * TASKS_PER_PAGE)}
                     opts={{
                         emptyTitle: isAnyFilterActive ? "No tasks match these filters" : "No tasks here yet",
                         emptySub: isAnyFilterActive ? "Try clearing the filters" : "Use Create Task to add one"
@@ -289,7 +428,28 @@ export function TaskList({scope}) {
                     onEdit={taskId => openTask(taskId)}
                     onDel={askDeleteTask}
                 />
-                {filteredTasks.length > TASKS_PER_PAGE ? (
+                {scope === "all" && (appStore.tasksPagination || appStore.database?.tasksPagination)?.last_page > 1 ? (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderTop: "1px solid var(--border)" }}>
+                        <span className="muted" style={{ fontSize: 12.5 }}>
+                            Page {(appStore.tasksPagination || appStore.database?.tasksPagination).current_page} of {(appStore.tasksPagination || appStore.database?.tasksPagination).last_page} ({(appStore.tasksPagination || appStore.database?.tasksPagination).total} total tasks)
+                        </span>
+                        <PaginationControls
+                            page={(appStore.tasksPagination || appStore.database?.tasksPagination).current_page}
+                            pages={(appStore.tasksPagination || appStore.database?.tasksPagination).last_page}
+                            onPage={async (nextPage) => {
+                                const res = await fetchTasksPage(nextPage);
+                                appStore.tasks = res.tasks;
+                                appStore.tasksPagination = res.pagination;
+                                if (appStore.database) {
+                                    appStore.database.tasks = res.tasks;
+                                    appStore.database.tasksPagination = res.pagination;
+                                }
+                                emitStoreChange();
+                                window.scrollTo(0, 0);
+                            }}
+                        />
+                    </div>
+                ) : filteredTasks.length > TASKS_PER_PAGE ? (
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderTop: "1px solid var(--border)" }}>
                         <span className="muted" style={{ fontSize: 12.5 }}>
                             Showing {(taskPage - 1) * TASKS_PER_PAGE + 1}–{Math.min(taskPage * TASKS_PER_PAGE, filteredTasks.length)} of {filteredTasks.length}
@@ -526,6 +686,9 @@ export function TeamWorkload() {
    ========================================================================== */
 
 export function Board() {
+    const [dueSort, setDueSort] = useState("");
+    const [letterFilter, setLetterFilter] = useState([]);
+    const [letterMode, setLetterMode] = useState("filter");
     const taskFilters = appStore.taskFilters;
     const [dragOverColumn, setDragOverColumn] = useState("");
     const [optimisticMovedTasks, setOptimisticMovedTasks] = useState({});
@@ -614,15 +777,29 @@ export function Board() {
                     </select>
                 ) : null}
 
-                {taskFilters.projectFilter || taskFilters.assigneeFilter ? (
+                {taskFilters.projectFilter || taskFilters.assigneeFilter || dueSort ? (
                     <button
                         className="btn btn-ghost btn-sm"
                         id="clrF"
-                        onClick={() => updateTaskFilters({projectFilter: "", assigneeFilter: ""})}
+                        onClick={() => {
+                            setDueSort("");
+                            setLetterFilter([]);
+                            updateTaskFilters({projectFilter: "", assigneeFilter: ""});
+                        }}
                     >
                         <Icon name="x"/> Clear
                     </button>
                 ) : null}
+
+                <DueDateSortControls value={dueSort} onChange={setDueSort}/>
+                <LetterFilterPopover
+                    items={filteredTasks}
+                    getLabel={t => t.title || t.code || ""}
+                    selectedLetters={letterFilter}
+                    onChangeSelectedLetters={setLetterFilter}
+                    mode={letterMode}
+                    onChangeMode={setLetterMode}
+                />
 
                 <span className="info">
           {pluralize(filteredTasks.length, "task")}
@@ -635,8 +812,9 @@ export function Board() {
 
             <div className="kanban six" id="kanban">
                 {BOARD_COLS.map(columnName => {
-                    const cardsInColumn = sortTasks(
-                        filteredTasks.filter(task => getEffectiveStatus(task) === columnName)
+                    const cardsInColumn = applyDueDateSort(
+                        filterByLetterSelection(filteredTasks, letterFilter, letterMode, t => t.title || t.code || "").filter(task => getEffectiveStatus(task) === columnName),
+                        dueSort
                     );
 
                     return (

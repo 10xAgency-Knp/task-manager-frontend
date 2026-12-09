@@ -708,7 +708,7 @@ export const canViewModule = (moduleSlug, user = appStore.currentUser) => {
   if (moduleSlug === "projects" && (perms.includes("projects.edit") || perms.includes("projects.update") || perms.includes("projects.view"))) return true;
   if (moduleSlug === "sales_pipeline" && perms.includes("deals.view")) return true;
   if (moduleSlug === "reports" && perms.includes("view_reports")) return true;
-  if (moduleSlug === "members" && (perms.includes("users.edit") || perms.includes("members.view") || user.hasTeam || user.role === "Admin" || user.role === "Manager")) return true;
+  if (moduleSlug === "members" && (perms.includes("users.edit") || perms.includes("members.view"))) return true;
   if (moduleSlug === "audit_log" && (perms.includes("activity.all") || perms.includes("activity.team") || perms.includes("activity.own") || perms.includes("audit_log.view"))) return true;
   if (moduleSlug === "recycle_bin" && (perms.includes("recycle_restore") || perms.includes("recycle_bin.view"))) return true;
   if (moduleSlug === "my_tasks" && (perms.includes("tasks.edit") || perms.includes("tasks.update") || perms.includes("my_tasks.view"))) return true;
