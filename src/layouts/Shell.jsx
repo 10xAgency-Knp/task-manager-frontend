@@ -489,7 +489,7 @@ export function Shell() {
       </div>
 
       {appStore.activeModal?.form ? <UnsavedFormGuard /> : null}
-      {appStore.isNotificationPanelOpen ? <NotificationPanelDrawer /> : null}
+      <NotificationPanelDrawer isOpen={appStore.isNotificationPanelOpen} />
       <NotificationPopupsContainer />
     </div>
     </ShellContext.Provider>
@@ -841,12 +841,50 @@ function NotificationRowItem({ notification, compact, onOpen }) {
   );
 }
 
-function NotificationPanelDrawer() {
+function NotificationPanelDrawer({ isOpen }) {
   const drawerContainerRef = useRef(null);
   const [dropdownPosition, setDropdownPosition] = useState(null);
   const [isPushSubscribing, setIsPushSubscribing] = useState(false);
+  const [isRendered, setIsRendered] = useState(isOpen);
+  const [animState, setAnimState] = useState(isOpen ? "is-open" : "");
+  const closeTimerRef = useRef(null);
+  const rafRef = useRef(null);
 
   useEffect(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    if (isOpen) {
+      setIsRendered(true);
+      setAnimState("");
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = requestAnimationFrame(() => {
+          setAnimState("is-open");
+        });
+      });
+    } else if (isRendered) {
+      setAnimState("is-closing");
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      closeTimerRef.current = setTimeout(() => {
+        setIsRendered(false);
+        setAnimState("");
+      }, reducedMotion ? 0 : 240);
+    }
+
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const bellButton = document.getElementById("topBell");
     if (bellButton && !isMobileViewport()) {
       const bellRect = bellButton.getBoundingClientRect();
@@ -874,7 +912,9 @@ function NotificationPanelDrawer() {
       clearTimeout(outsideListenerTimeout);
       document.removeEventListener("mousedown", handleOutsideClick, true);
     };
-  }, []);
+  }, [isOpen]);
+
+  if (!isRendered) return null;
 
   const notificationsList = (appStore.database.notifications || []).slice(0, 15);
   const unreadCount = appStore.database.unreadCount;
@@ -916,7 +956,7 @@ function NotificationPanelDrawer() {
   return (
     <div
       id="notifPanel"
-      className="notif-panel"
+      className={`notif-panel${animState ? " " + animState : ""}`}
       role="dialog"
       aria-label="Notifications"
       ref={drawerContainerRef}

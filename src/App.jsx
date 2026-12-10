@@ -12,6 +12,7 @@ import { Overlays } from "./layouts/Shell.jsx";
 import { initNotificationAudioUnlock } from "./services/notificationSound.js";
 import { MaintenanceScreen } from "./pages/MaintenanceScreen.jsx";
 import { OfflineScreen } from "./pages/OfflineScreen.jsx";
+import WorkspaceLoader from "./components/WorkspaceLoader.jsx";
 
 const AUTHENTICATION_SCREENS = {
   login: Login,
@@ -64,17 +65,7 @@ export default function App() {
   } else if (store.currentScreen === "maintenance") {
     activeScreenElement = <MaintenanceScreen maintenanceInfo={store.maintenanceInfo} />;
   } else if (store.currentScreen === "boot") {
-    activeScreenElement = (
-      <div className="loader">
-        <div className="brand-pill">10X Agency CRM</div>
-        <div className="card-stack">
-          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
-          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
-          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
-        </div>
-        <div className="loader-text">Syncing your workspace...</div>
-      </div>
-    );
+    activeScreenElement = <WorkspaceLoader />;
   } else if (store.currentScreen === "app" && store.currentUser) {
     activeScreenElement = <Outlet />;
   } else if (isDirectErrorPath) {
@@ -83,17 +74,7 @@ export default function App() {
     const ScreenComponent = AUTHENTICATION_SCREENS[store.currentScreen];
     activeScreenElement = <ScreenComponent />;
   } else {
-    activeScreenElement = (
-      <div className="loader">
-        <div className="brand-pill">10X Agency CRM</div>
-        <div className="card-stack">
-          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
-          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
-          <div className="stack-item"><span className="stack-dot" /><span className="stack-line" /></div>
-        </div>
-        <div className="loader-text">Syncing your workspace...</div>
-      </div>
-    );
+    activeScreenElement = <WorkspaceLoader />;
   }
 
   const isBooting = store.currentScreen === "boot" || (!store.currentScreen && !store.currentUser);

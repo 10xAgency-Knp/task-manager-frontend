@@ -8,6 +8,7 @@
  * 4. TeamWorkload: Team member workload distribution metrics & upcoming deadlines
  */
 import {useEffect, useRef, useState} from "react";
+import {createPortal} from "react-dom";
 import { LetterFilterPopover, filterByLetterSelection, scrollAndHighlightLabel } from "../components/LetterFilterPopover.jsx";
 import {appStore, emitStoreChange, showErrorToast, showToast} from "../store/appStore.js";
 import {fetchTasksPage} from "../services/httpApi.js";
@@ -119,15 +120,34 @@ function applyDueDateSort(tasks, dueSort) {
 
 function DueDateSortControls({ value, onChange }) {
     const toggle = mode => onChange(value === mode ? "" : mode);
-    const thumbIndex = value === "asc" ? 0 : value === "desc" ? 1 : value === "none" ? 2 : -1;
+    const thumbIndex = value === "asc" ? 1 : value === "desc" ? 2 : value === "none" ? 3 : 0;
     return (
         <div
             role="radiogroup"
             aria-label="Due Date Filter Toggle"
-            style={{"--thumb-index": thumbIndex < 0 ? 0 : thumbIndex}}
-            className={`neu-track${thumbIndex < 0 ? " no-selection" : ""}`}
+            style={{"--thumb-index": thumbIndex}}
+            className="neu-track"
         >
             <span aria-hidden="true" className="neu-thumb"/>
+            <button
+                type="button"
+                role="radio"
+                aria-label="Default order (reset due date filter)"
+                aria-checked={!value}
+                className={`neu-option-btn${!value ? " is-active" : ""}`}
+                onClick={() => onChange("")}
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="8" y1="2.5" x2="8" y2="6.5"/>
+                    <line x1="16" y1="2.5" x2="16" y2="6.5"/>
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="3"/>
+                    <line x1="3.5" y1="9.5" x2="20.5" y2="9.5"/>
+                    <circle cx="8.2" cy="15" r="1.2" fill="currentColor" stroke="none"/>
+                    <circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/>
+                    <circle cx="15.8" cy="15" r="1.2" fill="currentColor" stroke="none"/>
+                </svg>
+                <span className="neu-tooltip" aria-hidden="true">Default order (all tasks)</span>
+            </button>
             <button
                 type="button"
                 role="radio"
@@ -859,11 +879,70 @@ export function Board() {
     );
 }
 
+const EMPTY_DRAG_IMG = typeof Image !== "undefined" ? new Image() : null;
+if (EMPTY_DRAG_IMG) {
+    EMPTY_DRAG_IMG.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+}
+
+function KanbanDragLoaderSvg() {
+    return (
+        <svg width="110" height="82" viewBox="0 0 150 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="10X flipping task cards loader">
+            <style>{`
+                .v5-t1 { transform-origin: 42px 72px; animation: v5Lift calc(1.5s / var(--speed-mult, 1)) ease-in-out 0s infinite; }
+                .v5-t2 { transform-origin: 75px 72px; animation: v5Lift calc(1.5s / var(--speed-mult, 1)) ease-in-out calc(0.2s / var(--speed-mult, 1)) infinite; }
+                .v5-t3 { transform-origin: 108px 72px; animation: v5Lift calc(1.5s / var(--speed-mult, 1)) ease-in-out calc(0.4s / var(--speed-mult, 1)) infinite; }
+                @keyframes v5Lift {
+                    0%, 100% { transform: translateY(0) scale(1); opacity: 0.62; }
+                    50% { transform: translateY(-6px) scale(1.07); opacity: 1; }
+                }
+            `}</style>
+            <g transform="translate(34, 6)">
+                <path d="M36 42 L50 26 L38 12 L45 12 L53 21 L61 12 L68 12 L56 26 L69 42 L60 42 L52 30 L43 42 Z" fill="#56c214" />
+                <path d="M8 18 L15 15 L15 37 L9 37 L9 21 L6 22 Z" fill="#084c8d" />
+                <circle cx="25" cy="26" r="9" stroke="#0b69c3" strokeWidth="2.4" />
+                <rect x="22.5" y="23" width="3" height="3" fill="#0d8ae8" />
+            </g>
+            <g className="v5-t1">
+                <rect x="30" y="58" width="24" height="28" rx="5" fill="#0b69c3" fillOpacity="0.14" stroke="#0b69c3" strokeWidth="2" />
+                <line x1="35" y1="66" x2="49" y2="66" stroke="#084c8d" strokeWidth="2" strokeLinecap="round" />
+                <line x1="35" y1="73" x2="45" y2="73" stroke="#0d8ae8" strokeWidth="2" strokeLinecap="round" />
+            </g>
+            <g className="v5-t2">
+                <rect x="63" y="58" width="24" height="28" rx="5" fill="#56c214" fillOpacity="0.16" stroke="#56c214" strokeWidth="2" />
+                <line x1="68" y1="66" x2="82" y2="66" stroke="#56c214" strokeWidth="2" strokeLinecap="round" />
+                <line x1="68" y1="73" x2="78" y2="73" stroke="#56c214" strokeWidth="2" strokeLinecap="round" />
+            </g>
+            <g className="v5-t3">
+                <rect x="96" y="58" width="24" height="28" rx="5" fill="#0b69c3" fillOpacity="0.14" stroke="#0b69c3" strokeWidth="2" />
+                <line x1="101" y1="66" x2="115" y2="66" stroke="#084c8d" strokeWidth="2" strokeLinecap="round" />
+                <line x1="101" y1="73" x2="111" y2="73" stroke="#0d8ae8" strokeWidth="2" strokeLinecap="round" />
+            </g>
+        </svg>
+    );
+}
+
 function KanbanCard({task, t, dragRef, drag}) {
     const resolvedTask = task || t;
     const resolvedDragRef = dragRef || drag;
 
     const [isDragging, setIsDragging] = useState(false);
+    const [dragPos, setDragPos] = useState(null);
+    const [dragCardSize, setDragCardSize] = useState(null);
+
+    useEffect(() => {
+        if (!isDragging) {
+            setDragPos(null);
+            setDragCardSize(null);
+            return;
+        }
+        const handleDragOver = e => {
+            if (e.clientX || e.clientY) {
+                setDragPos({x: e.clientX, y: e.clientY});
+            }
+        };
+        window.addEventListener("dragover", handleDragOver, true);
+        return () => window.removeEventListener("dragover", handleDragOver, true);
+    }, [isDragging]);
     const subtasks = resolvedTask.subtasks || [];
     const completedSubtasks = subtasks.filter(sub => Number(sub.done)).length;
     const isOverdue = isTaskOverdue(resolvedTask);
@@ -875,20 +954,77 @@ function KanbanCard({task, t, dragRef, drag}) {
             data-task={resolvedTask.id}
             data-id={resolvedTask.id}
             draggable={Boolean(canUpdate)}
-            style={canUpdate ? undefined : {cursor: "pointer"}}
+            style={canUpdate ? {position: "relative"} : {position: "relative", cursor: "pointer"}}
             onClick={() => navigateToDetail("task", resolvedTask.id)}
             onDragStart={event => {
                 resolvedDragRef.current = resolvedTask.id;
+                const rect = event.currentTarget.getBoundingClientRect();
+                setDragCardSize({width: rect.width, height: rect.height});
                 setIsDragging(true);
+                if (event.clientX || event.clientY) {
+                    setDragPos({x: event.clientX, y: event.clientY});
+                }
                 try {
                     event.dataTransfer.setData("text/plain", resolvedTask.id);
                     event.dataTransfer.effectAllowed = "move";
+                    if (EMPTY_DRAG_IMG && event.dataTransfer.setDragImage) {
+                        event.dataTransfer.setDragImage(EMPTY_DRAG_IMG, 0, 0);
+                    }
                 } catch (dataTransferError) {
                     // Handled gracefully in legacy browsers
                 }
             }}
             onDragEnd={() => setIsDragging(false)}
         >
+            {isDragging && (
+                <div
+                    aria-hidden="true"
+                    style={{
+                        position: "absolute",
+                        inset: 0,
+                        zIndex: 5,
+                        pointerEvents: "none",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: "rgba(255, 255, 255, 0.32)",
+                        backdropFilter: "blur(18px) saturate(180%)",
+                        WebkitBackdropFilter: "blur(18px) saturate(180%)",
+                        border: "1px solid rgba(255, 255, 255, 0.72)",
+                        boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.8)",
+                        borderRadius: "inherit"
+                    }}
+                >
+                    <KanbanDragLoaderSvg />
+                </div>
+            )}
+            {isDragging && dragPos && dragCardSize && createPortal(
+                <div
+                    aria-hidden="true"
+                    style={{
+                        position: "fixed",
+                        left: dragPos.x,
+                        top: dragPos.y,
+                        width: dragCardSize.width,
+                        height: dragCardSize.height,
+                        transform: "translate(-50%, -50%)",
+                        zIndex: 9999,
+                        pointerEvents: "none",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: "rgba(255, 255, 255, 0.32)",
+                        backdropFilter: "blur(18px) saturate(180%)",
+                        WebkitBackdropFilter: "blur(18px) saturate(180%)",
+                        border: "1px solid rgba(255, 255, 255, 0.72)",
+                        borderRadius: 12,
+                        boxShadow: "0 16px 36px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8)"
+                    }}
+                >
+                    <KanbanDragLoaderSvg />
+                </div>,
+                document.body
+            )}
             <div style={{display: "flex", alignItems: "center", gap: 6}}>
                 <span className="kcard-id">{resolvedTask.id}</span>
                 <span
