@@ -784,6 +784,19 @@ export function openNotificationById(notificationId) {
     return;
   }
 
+  // Chat mention / group added notification
+  const chatConvId = targetNotification.extra_params?.conversation_id || targetNotification.conversationId;
+  if (targetNotification.kind === "chat_mention" || targetNotification.kind === "chat_group_added" || chatConvId) {
+    if (chatConvId) {
+      try {
+        sessionStorage.setItem("pendingChatConvId", String(chatConvId));
+      } catch {
+      }
+    }
+    navigateToView("messages");
+    return;
+  }
+
   // User-related notification
   if (targetNotification.userId && targetNotification.kind === "user") {
     navigateToDetail("user", targetNotification.userId);

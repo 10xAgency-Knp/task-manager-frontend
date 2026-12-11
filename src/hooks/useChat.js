@@ -109,8 +109,12 @@ export function useChat(currentUser) {
     });
     userChannel.listen("MessageSent", e => {
       if (!e?.message) return;
-      setConversations(prev =>
-        prev.map(c =>
+      setConversations(prev => {
+        if (!prev.some(c => c.id === e.conversation_id)) {
+          refreshConversations();
+          return prev;
+        }
+        return prev.map(c =>
           c.id === e.conversation_id
             ? {
                 ...c,
@@ -119,8 +123,8 @@ export function useChat(currentUser) {
                 unread_count: e.conversation_id === activeId ? 0 : (c.unread_count || 0) + 1
               }
             : c
-        )
-      );
+        );
+      });
     });
 
     return () => {
@@ -206,24 +210,27 @@ export function useChat(currentUser) {
   const sendMessage = async (body, attachment = null, replyTo = null, mentionedUserIds = []) => {
     if (!activeId || (!body?.trim() && !attachment)) return;
     const tempId = `temp-${Date.now()}`;
-    const optimistic = {
-      id: tempId,
-      conversation_id: activeId,
-      sender_id: currentUser?.id,
-      sender_name: currentUser?.name || "You",
-      reply_to: replyTo ? { id: replyTo.id, sender_name: replyTo.sender_name, body: replyTo.body } : null,
-      body: body?.trim() || null,
-      created_at: new Date().toISOString(),
-      optimistic: true
-    };
-    setMessages(prev => [...prev, optimistic]);
+    if (!attachment) {
+      const optimistic = {
+        id: tempId,
+        conversation_id: activeId,
+        sender_id: currentUser?.id,
+        sender_name: currentUser?.name || "You",
+        reply_to: replyTo ? { id: replyTo.id, sender_name: replyTo.sender_name, body: replyTo.body } : null,
+        body: body?.trim() || null,
+        created_at: new Date().toISOString(),
+        optimistic: true
+      };
+      setMessages(prev => [...prev, optimistic]);
+    }
     try {
       const saved = await chatApi.sendMessage(activeId, { body: body?.trim(), attachment, replyToId: replyTo?.id, mentionedUserIds });
       setMessages(prev => {
         const withoutTemp = prev.filter(m => m.id !== tempId);
-        return withoutTemp.some(m => m.id === saved.id)
+        const next = withoutTemp.some(m => m.id === saved.id)
           ? withoutTemp.map(m => (m.id === saved.id ? saved : m))
           : [...withoutTemp, saved];
+        return [...next].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
       });
       if (attachment) {
         const convIdSnapshot = activeId;

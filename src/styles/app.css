@@ -5722,7 +5722,8 @@ body {
 .audit-diff-table-wrap {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .audit-diff-table {
@@ -5747,6 +5748,9 @@ body {
   padding: 10px 14px;
   border-top: 1px solid #e2e8f0;
   vertical-align: top;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .audit-status-badge {
@@ -6057,9 +6061,9 @@ body {
 /* Tooltip matching collapsed sidebar (.sb-tooltip) */
 .neu-tooltip {
   position: absolute;
-  top: calc(100% + 9px);
+  bottom: calc(100% + 9px);
   left: 50%;
-  transform: translateX(-50%) translateY(-4px);
+  transform: translateX(-50%) translateY(4px);
   background: #0f172a;
   color: #f8fafc;
   font-size: 12px;
@@ -6068,7 +6072,7 @@ body {
   border-radius: 7px;
   white-space: nowrap;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
-  z-index: 200;
+  z-index: 9999;
   pointer-events: none;
   opacity: 0;
   transition: opacity 160ms ease, transform 160ms ease;
@@ -6077,11 +6081,11 @@ body {
 .neu-tooltip::before {
   content: "";
   position: absolute;
-  bottom: 100%;
+  top: 100%;
   left: 50%;
   transform: translateX(-50%);
   border: 5px solid transparent;
-  border-bottom-color: #0f172a;
+  border-top-color: #0f172a;
 }
 
 .neu-option-btn:hover .neu-tooltip,

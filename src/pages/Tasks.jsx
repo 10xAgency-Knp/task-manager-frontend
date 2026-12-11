@@ -119,8 +119,14 @@ function applyDueDateSort(tasks, dueSort) {
 }
 
 function DueDateSortControls({ value, onChange }) {
+    const [tip, setTip] = useState(null);
     const toggle = mode => onChange(value === mode ? "" : mode);
     const thumbIndex = value === "asc" ? 1 : value === "desc" ? 2 : value === "none" ? 3 : 0;
+    const showTip = (e, text) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        setTip({ text, x: rect.left + rect.width / 2, y: rect.top - 9 });
+    };
+    const hideTip = () => setTip(null);
     return (
         <div
             role="radiogroup"
@@ -136,6 +142,10 @@ function DueDateSortControls({ value, onChange }) {
                 aria-checked={!value}
                 className={`neu-option-btn${!value ? " is-active" : ""}`}
                 onClick={() => onChange("")}
+                onMouseEnter={e => showTip(e, "Default order (all tasks)")}
+                onMouseLeave={hideTip}
+                onFocus={e => showTip(e, "Default order (all tasks)")}
+                onBlur={hideTip}
             >
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <line x1="8" y1="2.5" x2="8" y2="6.5"/>
@@ -146,7 +156,6 @@ function DueDateSortControls({ value, onChange }) {
                     <circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/>
                     <circle cx="15.8" cy="15" r="1.2" fill="currentColor" stroke="none"/>
                 </svg>
-                <span className="neu-tooltip" aria-hidden="true">Default order (all tasks)</span>
             </button>
             <button
                 type="button"
@@ -155,6 +164,10 @@ function DueDateSortControls({ value, onChange }) {
                 aria-checked={value === "asc"}
                 className={`neu-option-btn${value === "asc" ? " is-active" : ""}`}
                 onClick={() => toggle("asc")}
+                onMouseEnter={e => showTip(e, "Earliest due date first")}
+                onMouseLeave={hideTip}
+                onFocus={e => showTip(e, "Earliest due date first")}
+                onBlur={hideTip}
             >
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/>
@@ -164,7 +177,6 @@ function DueDateSortControls({ value, onChange }) {
                     <path d="m8 17 3-3 2 2 3.5-3.5"/>
                     <path d="M14 12.5h2.5V15"/>
                 </svg>
-                <span className="neu-tooltip" aria-hidden="true">Earliest due date first</span>
             </button>
             <button
                 type="button"
@@ -173,6 +185,10 @@ function DueDateSortControls({ value, onChange }) {
                 aria-checked={value === "desc"}
                 className={`neu-option-btn${value === "desc" ? " is-active" : ""}`}
                 onClick={() => toggle("desc")}
+                onMouseEnter={e => showTip(e, "Latest due date first")}
+                onMouseLeave={hideTip}
+                onFocus={e => showTip(e, "Latest due date first")}
+                onBlur={hideTip}
             >
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/>

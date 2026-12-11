@@ -64,6 +64,7 @@ const PROJECTS_PER_PAGE = 24;
 
 export function Projects() {
     const [projectPage, setProjectPage] = useState(1);
+    const [nameFilter, setNameFilter] = useState("");
     const [letterFilter, setLetterFilter] = useState([]);
     const [letterMode, setLetterMode] = useState("filter");
     const projectList = appStore.database.projects || [];
@@ -79,7 +80,10 @@ export function Projects() {
     ];
 
     const currentTabConfig = projectTabs.find(tab => tab.id === activeTabId) || projectTabs[0];
-    const tabProjects = projectList.filter(currentTabConfig.filterFn);
+    const normalizedNameFilter = nameFilter.trim().toLowerCase();
+    const tabProjects = projectList
+        .filter(currentTabConfig.filterFn)
+        .filter(p => !normalizedNameFilter || (p.name || "").toLowerCase().includes(normalizedNameFilter) || (p.code || "").toLowerCase().includes(normalizedNameFilter));
     const displayedProjects = filterByLetterSelection(tabProjects, letterFilter, letterMode, p => p.name || p.id || "");
 
     return (
@@ -98,7 +102,19 @@ export function Projects() {
                         </button>
                     ))}
                 </div>
-                <LetterFilterPopover
+                <div style={{display: "flex", alignItems: "center", gap: 8}}>
+                    <input
+                        type="text"
+                        className="i"
+                        placeholder="Filter project name..."
+                        value={nameFilter}
+                        onChange={e => {
+                            setNameFilter(e.target.value);
+                            setProjectPage(1);
+                        }}
+                        style={{width: 210, minWidth: 160}}
+                    />
+                    <LetterFilterPopover
                     items={tabProjects}
                     availableLetters={letterMode === "filter" ? appStore.database.projectsAvailableLetters : null}
                     getLabel={p => p.name || p.id || ""}
@@ -117,6 +133,7 @@ export function Projects() {
                         }
                     }}
                 />
+                </div>
 
                 <span className="spacer"/>
 

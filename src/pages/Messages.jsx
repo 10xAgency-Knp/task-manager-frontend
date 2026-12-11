@@ -23,12 +23,70 @@ function formatDayLabel(iso) {
     return d.toLocaleDateString([], {month: "short", day: "numeric", year: "numeric"});
 }
 
+function renderMessageBody(body, isMe) {
+    if (!body) return null;
+    const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
+    const mentionRegex = /(@[A-Za-z0-9_.-]+(?:\s+[A-Za-z0-9_.-]+)?)/g;
+    const parts = String(body).split(urlRegex);
+    return parts.map((part, idx) => {
+        if (!part) return null;
+        if (/^(https?:\/\/|www\.)/i.test(part)) {
+            const href = /^https?:\/\//i.test(part) ? part : `https://${part}`;
+            return (
+                <a
+                    key={`u-${idx}`}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                        color: isMe ? "#fff" : "#2563eb",
+                        textDecoration: "underline",
+                        wordBreak: "break-all"
+                    }}
+                >
+                    {part}
+                </a>
+            );
+        }
+        const subParts = part.split(mentionRegex);
+        return subParts.map((sub, sIdx) => {
+            if (!sub) return null;
+            if (sub.startsWith("@") && sub.length > 1) {
+                return (
+                    <span
+                        key={`m-${idx}-${sIdx}`}
+                        style={{
+                            fontWeight: 600,
+                            background: isMe ? "rgba(255,255,255,0.22)" : "rgba(37,99,235,0.12)",
+                            color: isMe ? "#fff" : "#1d4ed8",
+                            padding: "1px 4px",
+                            borderRadius: 4
+                        }}
+                    >
+                        {sub}
+                    </span>
+                );
+            }
+            return <React.Fragment key={`t-${idx}-${sIdx}`}>{sub}</React.Fragment>;
+        });
+    });
+}
+
 function AudioNotePlayer({src, isMe}) {
     const audioRef = useRef(null);
     const [playing, setPlaying] = useState(false);
     const [current, setCurrent] = useState(0);
     const [duration, setDuration] = useState(0);
     const bars = [35, 60, 45, 80, 55, 90, 40, 70, 85, 50, 65, 95, 45, 75, 60, 85, 40, 70, 55, 80, 50, 65, 45, 35];
+
+    useEffect(() => {
+        const el = audioRef.current;
+        if (!el || !src) return;
+        el.load();
+        setPlaying(false);
+        setCurrent(0);
+        setDuration(0);
+    }, [src]);
 
     const fmt = sec => {
         if (!Number.isFinite(sec) || sec < 0) return "0:00";
@@ -43,8 +101,25 @@ function AudioNotePlayer({src, isMe}) {
         if (playing) {
             el.pause();
         } else {
-            el.play().catch(() => {
-            });
+            if (el.readyState === 0 || el.error) {
+                el.load();
+            }
+            if (el.currentTime > 1e9 || (safeDuration > 0 && el.currentTime >= safeDuration)) {
+                el.currentTime = 0;
+            }
+            const tryPlay = () => {
+                el.play().catch(() => {});
+            };
+            if (el.readyState >= 2) {
+                tryPlay();
+            } else {
+                const onCanPlay = () => {
+                    el.removeEventListener("canplay", onCanPlay);
+                    tryPlay();
+                };
+                el.addEventListener("canplay", onCanPlay);
+                el.load();
+            }
         }
     };
 
@@ -779,7 +854,11 @@ export function Messages() {
                                     <div style={{minWidth: 0, flex: 1}}>
                                         <div style={{fontWeight: 650, fontSize: 13}} className="ellipsis">{title}</div>
                                         <div className="muted ellipsis" style={{fontSize: 11.5}}>
-                                            {c.latest_message?.body || (c.latest_message?.attachment_path ? "📎 Attachment" : "No messages yet")}
+                                            {c.latest_message?.body || (() => {
+                                                const att = c.latest_message?.attachment_url || c.latest_message?.attachment_path;
+                                                if (!att) return "No messages yet";
+                                                return isAudioFile(att) ? "🎙️ Voice note" : "📎 Attachment";
+                                            })()}
                                         </div>
                                     </div>
                                     {c.unread_count > 0 ? (
@@ -1223,7 +1302,7 @@ export function Messages() {
                                                             ) : null}
                                                             {m.body === "This message was deleted" ? (
                                                                 <span style={{fontStyle: "italic", opacity: 0.75}}>This message was deleted</span>
-                                                            ) : m.body}
+                                                            ) : renderMessageBody(m.body, isMe)}
                                                         </div>
                                                         {!m.optimistic && m.body !== "This message was deleted" ? (
                                                             <>
