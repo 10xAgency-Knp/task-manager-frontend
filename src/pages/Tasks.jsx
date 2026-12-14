@@ -487,11 +487,13 @@ export function TaskList({scope}) {
                                             onChange={event => updateTaskFilters({projectFilter: event.target.value})}
                                         >
                                             <option value="">All projects</option>
-                                            {availableProjects.map(project => (
-                                                <option key={project.id} value={project.id}>
-                                                    {project.name}
-                                                </option>
-                                            ))}
+                                            {[...availableProjects]
+                                                .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+                                                .map(project => (
+                                                    <option key={project.id} value={project.id}>
+                                                        {project.name}
+                                                    </option>
+                                                ))}
                                         </select>
                                     </div>
 
@@ -505,11 +507,17 @@ export function TaskList({scope}) {
                                                 onChange={event => updateTaskFilters({assigneeFilter: event.target.value})}
                                             >
                                                 <option value="">Everyone</option>
-                                                {availablePeople.map(person => (
-                                                    <option key={person.id} value={person.id}>
-                                                        {person.name}
-                                                    </option>
-                                                ))}
+                                                {currentUser?.id ? (
+                                                    <option value={currentUser.id}>Me</option>
+                                                ) : null}
+                                                {[...availablePeople]
+                                                    .filter(person => String(person.id) !== String(currentUser?.id))
+                                                    .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+                                                    .map(person => (
+                                                        <option key={person.id} value={person.id}>
+                                                            {person.name}
+                                                        </option>
+                                                    ))}
                                             </select>
                                         </div>
                                     ) : null}
