@@ -1454,6 +1454,53 @@ export function Audit() {
     }
     const auditFilters = appStore.admin.audit;
     const [searchQuery, setSearchQuery] = useState(auditFilters.q || "");
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [filtersClosing, setFiltersClosing] = useState(false);
+    const filtersPopoverRef = useRef(null);
+    const filtersCloseTimerRef = useRef(null);
+
+    const openFiltersSheet = () => {
+        if (filtersCloseTimerRef.current) {
+            clearTimeout(filtersCloseTimerRef.current);
+            filtersCloseTimerRef.current = null;
+        }
+        setFiltersClosing(false);
+        setFiltersOpen(true);
+    };
+
+    const closeFiltersSheet = () => {
+        if (!filtersOpen || filtersClosing) return;
+        setFiltersClosing(true);
+        filtersCloseTimerRef.current = setTimeout(() => {
+            setFiltersOpen(false);
+            setFiltersClosing(false);
+            filtersCloseTimerRef.current = null;
+        }, 200);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (filtersCloseTimerRef.current) clearTimeout(filtersCloseTimerRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!filtersOpen) return;
+        const handleOutside = (event) => {
+            if (filtersPopoverRef.current && !filtersPopoverRef.current.contains(event.target)) {
+                closeFiltersSheet();
+            }
+        };
+        const handleKey = (event) => {
+            if (event.key === "Escape") closeFiltersSheet();
+        };
+        document.addEventListener("mousedown", handleOutside);
+        document.addEventListener("keydown", handleKey);
+        return () => {
+            document.removeEventListener("mousedown", handleOutside);
+            document.removeEventListener("keydown", handleKey);
+        };
+    }, [filtersOpen, filtersClosing]);
 
     const debouncedSearch = useRef(
         debounce((queryValue) => {
@@ -1510,12 +1557,25 @@ export function Audit() {
         </>
     );
 
+    const activeFilterCount = [
+        Boolean(auditFilters.module),
+        Boolean(auditFilters.actionType),
+        Boolean(auditFilters.user),
+        Boolean(auditFilters.designation),
+        Boolean(auditFilters.from),
+        Boolean(auditFilters.to)
+    ].filter(Boolean).length;
+
+    const isAnyFilterActive = activeFilterCount > 0 || Boolean(auditFilters.q || searchQuery);
+    const currentUserId = appStore.currentUser?.id;
+
     return (
         <>
             <div className="toolbar adm-bar">
                 <input
                     className="i"
                     id="auQ"
+                    style={{flex: 1, minWidth: 180}}
                     placeholder="Search description, record, email"
                     maxLength={80}
                     value={searchQuery}
@@ -1524,56 +1584,121 @@ export function Audit() {
                         debouncedSearch(e.target.value.trim());
                     }}
                 />
-                <select className="i sel" id="auMod" value={auditFilters.module}
-                        onChange={(e) => updateFilters({module: e.target.value})}>
-                    <FilterSelectOptions list={auditData.modules || []} allLabel="All sections"/>
-                </select>
-                <select className="i sel" id="auAct" value={auditFilters.actionType}
-                        onChange={(e) => updateFilters({actionType: e.target.value})}>
-                    <FilterSelectOptions list={auditData.actions || []} allLabel="All actions"/>
-                </select>
-                {auditData.scope !== "own" && (
-                    <select className="i sel" id="auUser" value={String(auditFilters.user)}
-                            onChange={(e) => updateFilters({user: e.target.value})}>
-                        <option value="">{auditData.scope === "all" ? "Everyone" : "You and your team"}</option>
-                        {(auditData.people || []).map((person) => (
-                            <option key={person.id} value={person.id}>
-                                {person.name}
-                            </option>
-                        ))}
-                    </select>
-                )}
-                {auditData.scope !== "own" && (auditData.designations || []).length > 0 && (
-                    <select className="i sel" id="auDes" value={auditFilters.designation}
-                            onChange={(e) => updateFilters({designation: e.target.value})}>
-                        <FilterSelectOptions list={auditData.designations} allLabel="All designations"/>
-                    </select>
-                )}
-                <input className="i" type="date" id="auFrom" value={auditFilters.from} title="From"
-                       onChange={(e) => updateFilters({from: e.target.value})}/>
-                <input className="i" type="date" id="auTo" value={auditFilters.to} title="To"
-                       onChange={(e) => updateFilters({to: e.target.value})}/>
-                <button
-                    className="btn btn-ghost btn-sm"
-                    id="auClear"
-                    onClick={() => {
-                        setSearchQuery("");
-                        appStore.admin.audit = {
-                            page: 1,
-                            module: "",
-                            actionType: "",
-                            user: "",
-                            designation: "",
-                            q: "",
-                            from: "",
-                            to: "",
-                            open: {}
-                        };
-                        emitStoreChange();
-                    }}
-                >
-                    Clear
-                </button>
+
+                <div className="tf-wrap" ref={filtersPopoverRef}>
+                    <button
+                        type="button"
+                        className={`btn btn-ghost btn-sm tf-trigger${filtersOpen && !filtersClosing ? " is-open" : ""}`}
+                        aria-expanded={filtersOpen && !filtersClosing}
+                        aria-haspopup="dialog"
+                        onClick={() => (filtersOpen && !filtersClosing ? closeFiltersSheet() : openFiltersSheet())}
+                    >
+                        <Icon name="filter"/>
+                        <span>Filters</span>
+                        {activeFilterCount > 0 ? <span className="tf-badge">{activeFilterCount}</span> : null}
+                    </button>
+
+                    {filtersOpen ? (
+                        <div className={`tf-sheet${filtersClosing ? " out" : ""}`} role="dialog" aria-label="Activity log filters">
+                            <div className="tf-sheet-head">
+                                <span className="tf-sheet-title">Filters</span>
+                                <div className="tf-sheet-actions">
+                                    {isAnyFilterActive ? (
+                                        <button
+                                            type="button"
+                                            className="btn btn-ghost btn-sm"
+                                            id="auClear"
+                                            onClick={() => {
+                                                setSearchQuery("");
+                                                appStore.admin.audit = {
+                                                    page: 1,
+                                                    module: "",
+                                                    actionType: "",
+                                                    user: "",
+                                                    designation: "",
+                                                    q: "",
+                                                    from: "",
+                                                    to: "",
+                                                    open: {}
+                                                };
+                                                emitStoreChange();
+                                            }}
+                                        >
+                                            <Icon name="x"/> Clear
+                                        </button>
+                                    ) : null}
+                                    <button
+                                        type="button"
+                                        className="btn btn-ghost btn-sm tf-close"
+                                        aria-label="Close filters"
+                                        onClick={closeFiltersSheet}
+                                    >
+                                        <Icon name="x"/>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="tf-sheet-body">
+                                <div className="tf-field">
+                                    <label className="tf-label" htmlFor="auMod">Section</label>
+                                    <select className="i sel" id="auMod" value={auditFilters.module}
+                                            onChange={(e) => updateFilters({module: e.target.value})}>
+                                        <FilterSelectOptions list={[...(auditData.modules || [])].sort((a, b) => a.localeCompare(b))} allLabel="All sections"/>
+                                    </select>
+                                </div>
+
+                                <div className="tf-field">
+                                    <label className="tf-label" htmlFor="auAct">Action</label>
+                                    <select className="i sel" id="auAct" value={auditFilters.actionType}
+                                            onChange={(e) => updateFilters({actionType: e.target.value})}>
+                                        <FilterSelectOptions list={[...(auditData.actions || [])].sort((a, b) => a.localeCompare(b))} allLabel="All actions"/>
+                                    </select>
+                                </div>
+
+                                {auditData.scope !== "own" && (
+                                    <div className="tf-field">
+                                        <label className="tf-label" htmlFor="auUser">User</label>
+                                        <select className="i sel" id="auUser" value={String(auditFilters.user)}
+                                                onChange={(e) => updateFilters({user: e.target.value})}>
+                                            <option value="">{auditData.scope === "all" ? "Everyone" : "You and your team"}</option>
+                                            {currentUserId ? <option value={currentUserId}>Me</option> : null}
+                                            {[...(auditData.people || [])]
+                                                .filter((person) => String(person.id) !== String(currentUserId))
+                                                .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+                                                .map((person) => (
+                                                    <option key={person.id} value={person.id}>
+                                                        {person.name}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
+                                )}
+
+                                {auditData.scope !== "own" && (auditData.designations || []).length > 0 && (
+                                    <div className="tf-field">
+                                        <label className="tf-label" htmlFor="auDes">Designation</label>
+                                        <select className="i sel" id="auDes" value={auditFilters.designation}
+                                                onChange={(e) => updateFilters({designation: e.target.value})}>
+                                            <FilterSelectOptions list={[...auditData.designations].sort((a, b) => a.localeCompare(b))} allLabel="All designations"/>
+                                        </select>
+                                    </div>
+                                )}
+
+                                <div className="tf-field">
+                                    <label className="tf-label" htmlFor="auFrom">From</label>
+                                    <input className="i" type="date" id="auFrom" value={auditFilters.from} title="From"
+                                           onChange={(e) => updateFilters({from: e.target.value})}/>
+                                </div>
+
+                                <div className="tf-field">
+                                    <label className="tf-label" htmlFor="auTo">To</label>
+                                    <input className="i" type="date" id="auTo" value={auditFilters.to} title="To"
+                                           onChange={(e) => updateFilters({to: e.target.value})}/>
+                                </div>
+                            </div>
+                        </div>
+                    ) : null}
+                </div>
             </div>
 
             <div className="muted" style={{fontSize: 12, margin: "0 0 10px"}}>

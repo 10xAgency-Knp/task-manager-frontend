@@ -6484,6 +6484,11 @@ body {
         right: auto;
         width: min(320px, calc(100vw - 32px));
     }
+
+    .adm-bar .tf-sheet {
+        left: auto;
+        right: 0;
+    }
 }
 
 .neu-tooltip-floating {
