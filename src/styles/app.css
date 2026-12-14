@@ -6365,3 +6365,139 @@ body {
   animation: opt3JumpPulse 1.5s ease-out;
   border-radius: 10px;
 }
+
+/* ==========================================================================
+   Task Filters Popover Sheet
+   ========================================================================== */
+.tf-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.tf-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 8px;
+    background: var(--surface, #fff);
+    font-weight: 550;
+}
+
+.tf-trigger.is-open {
+    border-color: var(--primary, #2563eb);
+    background: var(--surface-2, #f8fafc);
+}
+
+.tf-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--primary, #2563eb);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.tf-sheet {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    left: auto;
+    z-index: 60;
+    width: 320px;
+    max-width: calc(100vw - 24px);
+    background: var(--surface, #fff);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    padding: 12px 14px 14px;
+    animation: npIn .2s cubic-bezier(.16, 1, .3, 1);
+}
+
+.tf-sheet.out {
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: .2s;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tf-sheet {
+        animation: none;
+    }
+}
+
+.tf-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.tf-sheet-title {
+    font-size: 13.5px;
+    font-weight: 650;
+}
+
+.tf-sheet-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.tf-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tf-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tf-field .i.sel {
+    width: 100%;
+}
+
+.tf-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted, #64748b);
+}
+
+@media (max-width: 640px) {
+    .tf-sheet {
+        left: 0;
+        right: auto;
+        width: min(320px, calc(100vw - 32px));
+    }
+}
+
+.neu-tooltip-floating {
+    position: fixed;
+    transform: translate(-50%, -100%);
+    z-index: 120;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 550;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+}

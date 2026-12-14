@@ -124,7 +124,14 @@ function DueDateSortControls({ value, onChange }) {
     const thumbIndex = value === "asc" ? 1 : value === "desc" ? 2 : value === "none" ? 3 : 0;
     const showTip = (e, text) => {
         const rect = e.currentTarget.getBoundingClientRect();
-        setTip({ text, x: rect.left + rect.width / 2, y: rect.top - 9 });
+        const centerX = rect.left + rect.width / 2;
+        const rightAlign = centerX + 85 > window.innerWidth;
+        setTip({
+            text,
+            x: rightAlign ? undefined : Math.max(80, centerX),
+            y: rect.top - 9,
+            rightAlign
+        });
     };
     const hideTip = () => setTip(null);
     return (
@@ -198,7 +205,6 @@ function DueDateSortControls({ value, onChange }) {
                     <path d="m8 12.5 3 3 2-2 3.5 3.5"/>
                     <path d="M14 17h2.5v-2.5"/>
                 </svg>
-                <span className="neu-tooltip" aria-hidden="true">Latest due date first</span>
             </button>
             <button
                 type="button"
@@ -207,6 +213,10 @@ function DueDateSortControls({ value, onChange }) {
                 aria-checked={value === "none"}
                 className={`neu-option-btn${value === "none" ? " is-active" : ""}`}
                 onClick={() => toggle("none")}
+                onMouseEnter={e => showTip(e, "Tasks with no due date")}
+                onMouseLeave={hideTip}
+                onFocus={e => showTip(e, "Tasks with no due date")}
+                onBlur={hideTip}
             >
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/>
@@ -216,8 +226,19 @@ function DueDateSortControls({ value, onChange }) {
                     <path d="m9.7 12.7 4.6 4.6"/>
                     <path d="m14.3 12.7-4.6 4.6"/>
                 </svg>
-                <span className="neu-tooltip" aria-hidden="true">Tasks with no due date</span>
             </button>
+            {tip ? createPortal(
+                <div
+                    role="tooltip"
+                    className="neu-tooltip-floating"
+                    style={tip.rightAlign
+                        ? {right: 12, top: tip.y, transform: "translateY(-100%)"}
+                        : {left: tip.x, top: tip.y}}
+                >
+                    {tip.text}
+                </div>,
+                document.body
+            ) : null}
         </div>
     );
 }
@@ -230,6 +251,53 @@ export function TaskList({scope}) {
     const [dueSort, setDueSort] = useState("");
     const [letterFilter, setLetterFilter] = useState([]);
     const [letterMode, setLetterMode] = useState("filter");
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [filtersClosing, setFiltersClosing] = useState(false);
+    const filtersPopoverRef = useRef(null);
+    const filtersCloseTimerRef = useRef(null);
+
+    const openFiltersSheet = () => {
+        if (filtersCloseTimerRef.current) {
+            clearTimeout(filtersCloseTimerRef.current);
+            filtersCloseTimerRef.current = null;
+        }
+        setFiltersClosing(false);
+        setFiltersOpen(true);
+    };
+
+    const closeFiltersSheet = () => {
+        if (!filtersOpen || filtersClosing) return;
+        setFiltersClosing(true);
+        filtersCloseTimerRef.current = setTimeout(() => {
+            setFiltersOpen(false);
+            setFiltersClosing(false);
+            filtersCloseTimerRef.current = null;
+        }, 200);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (filtersCloseTimerRef.current) clearTimeout(filtersCloseTimerRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!filtersOpen) return;
+        const handleOutside = event => {
+            if (filtersPopoverRef.current && !filtersPopoverRef.current.contains(event.target)) {
+                closeFiltersSheet();
+            }
+        };
+        const handleKey = event => {
+            if (event.key === "Escape") closeFiltersSheet();
+        };
+        document.addEventListener("mousedown", handleOutside);
+        document.addEventListener("keydown", handleKey);
+        return () => {
+            document.removeEventListener("mousedown", handleOutside);
+            document.removeEventListener("keydown", handleKey);
+        };
+    }, [filtersOpen, filtersClosing]);
     const letterFilterMountedRef = useRef(false);
 
     useEffect(() => {
@@ -350,105 +418,166 @@ export function TaskList({scope}) {
                         />
                     </div>
 
-                    <select
-                        className="i sel"
-                        id="fProj"
-                        value={taskFilters.projectFilter}
-                        onChange={event => updateTaskFilters({projectFilter: event.target.value})}
-                    >
-                        <option value="">All projects</option>
-                        {availableProjects.map(project => (
-                            <option key={project.id} value={project.id}>
-                                {project.name}
-                            </option>
-                        ))}
-                    </select>
-
-                    {availablePeople.length ? (
-                        <select
-                            className="i sel"
-                            id="fAss"
-                            value={String(taskFilters.assigneeFilter)}
-                            onChange={event => updateTaskFilters({assigneeFilter: event.target.value})}
-                        >
-                            <option value="">Everyone</option>
-                            {availablePeople.map(person => (
-                                <option key={person.id} value={person.id}>
-                                    {person.name}
-                                </option>
-                            ))}
-                        </select>
-                    ) : null}
-
-                    <select
-                        className={`i sel ${taskFilters.priorityFilter ? `sel-prio-${taskFilters.priorityFilter.toLowerCase()}` : ""}`}
-                        id="fPrio"
-                        value={taskFilters.priorityFilter}
-                        onChange={event => updateTaskFilters({priorityFilter: event.target.value})}
-                    >
-                        <option value="">Any priority</option>
-                        {PRIORITIES.map(priority => (
-                            <option key={priority} value={priority}>{priority}</option>
-                        ))}
-                    </select>
-
-                    <select
-                        className={`i sel ${taskFilters.statusFilter ? getTaskStatusClass(taskFilters.statusFilter) : ""}`}
-                        id="fStatus"
-                        style={taskFilters.statusFilter ? {fontWeight: 650} : undefined}
-                        value={taskFilters.statusFilter}
-                        onChange={event => updateTaskFilters({statusFilter: event.target.value})}
-                    >
-                        <option value="">Any status</option>
-                        {STATUSES.map(status => (
-                            <option key={status} className={getTaskStatusOptionClass(status)}>{status}</option>
-                        ))}
-                    </select>
-
-                    {isAnyFilterActive || dueSort ? (
+                    <div className="tf-wrap" ref={filtersPopoverRef}>
                         <button
-                            className="btn btn-ghost btn-sm"
-                            id="clrF"
-                            onClick={() => {
-                                setSearchInputText("");
-                                setDueSort("");
-                                setLetterFilter([]);
-                                updateTaskFilters({
-                                    searchQuery: "",
-                                    projectFilter: "",
-                                    assigneeFilter: "",
-                                    priorityFilter: "",
-                                    statusFilter: ""
-                                });
-                            }}
+                            type="button"
+                            className={`btn btn-ghost btn-sm tf-trigger${filtersOpen && !filtersClosing ? " is-open" : ""}`}
+                            aria-expanded={filtersOpen && !filtersClosing}
+                            aria-haspopup="dialog"
+                            onClick={() => (filtersOpen && !filtersClosing ? closeFiltersSheet() : openFiltersSheet())}
                         >
-                            <Icon name="x"/> Clear
+                            <Icon name="filter"/>
+                            <span>Filters</span>
+                            {(taskFilters.projectFilter || taskFilters.assigneeFilter || taskFilters.priorityFilter || taskFilters.statusFilter || letterFilter.length > 0) ? (
+                                <span className="tf-badge">
+                                    {[
+                                        Boolean(taskFilters.projectFilter),
+                                        Boolean(taskFilters.assigneeFilter),
+                                        Boolean(taskFilters.priorityFilter),
+                                        Boolean(taskFilters.statusFilter),
+                                        letterFilter.length > 0
+                                    ].filter(Boolean).length}
+                                </span>
+                            ) : null}
                         </button>
-                    ) : null}
+
+                        {filtersOpen ? (
+                            <div className={`tf-sheet${filtersClosing ? " out" : ""}`} role="dialog" aria-label="Task filters">
+                                <div className="tf-sheet-head">
+                                    <span className="tf-sheet-title">Filters</span>
+                                    <div className="tf-sheet-actions">
+                                        {(isAnyFilterActive || letterFilter.length > 0) ? (
+                                            <button
+                                                type="button"
+                                                className="btn btn-ghost btn-sm"
+                                                id="clrF"
+                                                onClick={() => {
+                                                    setSearchInputText("");
+                                                    setLetterFilter([]);
+                                                    updateTaskFilters({
+                                                        searchQuery: "",
+                                                        projectFilter: "",
+                                                        assigneeFilter: "",
+                                                        priorityFilter: "",
+                                                        statusFilter: ""
+                                                    });
+                                                }}
+                                            >
+                                                <Icon name="x"/> Clear
+                                            </button>
+                                        ) : null}
+                                        <button
+                                            type="button"
+                                            className="btn btn-ghost btn-sm tf-close"
+                                            aria-label="Close filters"
+                                            onClick={closeFiltersSheet}
+                                        >
+                                            <Icon name="x"/>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="tf-sheet-body">
+                                    <div className="tf-field">
+                                        <label className="tf-label" htmlFor="fProj">Project</label>
+                                        <select
+                                            className="i sel"
+                                            id="fProj"
+                                            value={taskFilters.projectFilter}
+                                            onChange={event => updateTaskFilters({projectFilter: event.target.value})}
+                                        >
+                                            <option value="">All projects</option>
+                                            {availableProjects.map(project => (
+                                                <option key={project.id} value={project.id}>
+                                                    {project.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {availablePeople.length ? (
+                                        <div className="tf-field">
+                                            <label className="tf-label" htmlFor="fAss">
+                                                {scope === "byme" ? "Assignee" : "Person"}
+                                            </label>
+                                            <select
+                                                className="i sel"
+                                                id="fAss"
+                                                value={String(taskFilters.assigneeFilter)}
+                                                onChange={event => updateTaskFilters({assigneeFilter: event.target.value})}
+                                            >
+                                                <option value="">Everyone</option>
+                                                {availablePeople.map(person => (
+                                                    <option key={person.id} value={person.id}>
+                                                        {person.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    ) : null}
+
+                                    <div className="tf-field">
+                                        <label className="tf-label" htmlFor="fPrio">Priority</label>
+                                        <select
+                                            className={`i sel ${taskFilters.priorityFilter ? `sel-prio-${taskFilters.priorityFilter.toLowerCase()}` : ""}`}
+                                            id="fPrio"
+                                            value={taskFilters.priorityFilter}
+                                            onChange={event => updateTaskFilters({priorityFilter: event.target.value})}
+                                        >
+                                            <option value="">Any priority</option>
+                                            {PRIORITIES.map(priority => (
+                                                <option key={priority} value={priority}>{priority}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="tf-field">
+                                        <label className="tf-label" htmlFor="fStatus">Status</label>
+                                        <select
+                                            className={`i sel ${taskFilters.statusFilter ? getTaskStatusClass(taskFilters.statusFilter) : ""}`}
+                                            id="fStatus"
+                                            style={taskFilters.statusFilter ? {fontWeight: 650} : undefined}
+                                            value={taskFilters.statusFilter}
+                                            onChange={event => updateTaskFilters({statusFilter: event.target.value})}
+                                        >
+                                            <option value="">Any status</option>
+                                            {STATUSES.map(status => (
+                                                <option key={status} className={getTaskStatusOptionClass(status)}>{status}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="tf-field">
+                                        <span className="tf-label">Letters</span>
+                                        <LetterFilterPopover
+                                            items={scope === "all"
+                                                ? applyDueDateSort(filteredTasks, dueSort).slice((taskPage - 1) * TASKS_PER_PAGE, taskPage * TASKS_PER_PAGE)
+                                                : applyDueDateSort(filteredTasks, dueSort)}
+                                            availableLetters={scope === "all" && letterMode === "filter" ? appStore.database.tasksAvailableLetters : null}
+                                            getLabel={t => t.title || t.code || ""}
+                                            selectedLetters={letterFilter}
+                                            onChangeSelectedLetters={setLetterFilter}
+                                            mode={letterMode}
+                                            onChangeMode={setLetterMode}
+                                            onJumpToItem={scope === "all" ? undefined : target => {
+                                                const sorted = applyDueDateSort(filteredTasks, dueSort);
+                                                const idx = sorted.findIndex(t => t.id === target.id);
+                                                if (idx >= 0) {
+                                                    const targetPage = Math.floor(idx / TASKS_PER_PAGE) + 1;
+                                                    if (targetPage !== taskPage) {
+                                                        setTaskPage(targetPage);
+                                                    }
+                                                    setTimeout(() => scrollAndHighlightLabel(target.title || target.code || ""), 60);
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        ) : null}
+                    </div>
 
                     <DueDateSortControls value={dueSort} onChange={setDueSort}/>
-                    <LetterFilterPopover
-                        items={scope === "all"
-                            ? applyDueDateSort(filteredTasks, dueSort).slice((taskPage - 1) * TASKS_PER_PAGE, taskPage * TASKS_PER_PAGE)
-                            : applyDueDateSort(filteredTasks, dueSort)}
-                        availableLetters={scope === "all" && letterMode === "filter" ? appStore.database.tasksAvailableLetters : null}
-                        getLabel={t => t.title || t.code || ""}
-                        selectedLetters={letterFilter}
-                        onChangeSelectedLetters={setLetterFilter}
-                        mode={letterMode}
-                        onChangeMode={setLetterMode}
-                        onJumpToItem={scope === "all" ? undefined : target => {
-                            const sorted = applyDueDateSort(filteredTasks, dueSort);
-                            const idx = sorted.findIndex(t => t.id === target.id);
-                            if (idx >= 0) {
-                                const targetPage = Math.floor(idx / TASKS_PER_PAGE) + 1;
-                                if (targetPage !== taskPage) {
-                                    setTaskPage(targetPage);
-                                }
-                                setTimeout(() => scrollAndHighlightLabel(target.title || target.code || ""), 60);
-                            }
-                        }}
-                    />
 
                     <span className="muted" style={{fontSize: 12, marginLeft: "auto"}}>
             {pluralize(filteredTasks.length, "task")}
@@ -725,6 +854,53 @@ export function Board() {
     const [dueSort, setDueSort] = useState("");
     const [letterFilter, setLetterFilter] = useState([]);
     const [letterMode, setLetterMode] = useState("filter");
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [filtersClosing, setFiltersClosing] = useState(false);
+    const filtersPopoverRef = useRef(null);
+    const filtersCloseTimerRef = useRef(null);
+
+    const openFiltersSheet = () => {
+        if (filtersCloseTimerRef.current) {
+            clearTimeout(filtersCloseTimerRef.current);
+            filtersCloseTimerRef.current = null;
+        }
+        setFiltersClosing(false);
+        setFiltersOpen(true);
+    };
+
+    const closeFiltersSheet = () => {
+        if (!filtersOpen || filtersClosing) return;
+        setFiltersClosing(true);
+        filtersCloseTimerRef.current = setTimeout(() => {
+            setFiltersOpen(false);
+            setFiltersClosing(false);
+            filtersCloseTimerRef.current = null;
+        }, 200);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (filtersCloseTimerRef.current) clearTimeout(filtersCloseTimerRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!filtersOpen) return;
+        const handleOutside = event => {
+            if (filtersPopoverRef.current && !filtersPopoverRef.current.contains(event.target)) {
+                closeFiltersSheet();
+            }
+        };
+        const handleKey = event => {
+            if (event.key === "Escape") closeFiltersSheet();
+        };
+        document.addEventListener("mousedown", handleOutside);
+        document.addEventListener("keydown", handleKey);
+        return () => {
+            document.removeEventListener("mousedown", handleOutside);
+            document.removeEventListener("keydown", handleKey);
+        };
+    }, [filtersOpen, filtersClosing]);
     const taskFilters = appStore.taskFilters;
     const [dragOverColumn, setDragOverColumn] = useState("");
     const [optimisticMovedTasks, setOptimisticMovedTasks] = useState({});
@@ -813,12 +989,11 @@ export function Board() {
                     </select>
                 ) : null}
 
-                {taskFilters.projectFilter || taskFilters.assigneeFilter || dueSort ? (
+                {taskFilters.projectFilter || taskFilters.assigneeFilter ? (
                     <button
                         className="btn btn-ghost btn-sm"
                         id="clrF"
                         onClick={() => {
-                            setDueSort("");
                             setLetterFilter([]);
                             updateTaskFilters({projectFilter: "", assigneeFilter: ""});
                         }}

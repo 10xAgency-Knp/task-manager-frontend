@@ -226,7 +226,7 @@ export function Dashboard() {
                 />
                 <KpiCard
                     label="Done This Week"
-                    value={completedThisWeekTasks.length}
+                    value={liveDashboard?.metrics?.doneThisWeek ?? liveDashboard?.metrics?.done_this_week ?? completedThisWeekTasks.length}
                     foot="Completed in 7 days"
                     iconName="check"
                     color="#5aa236"
