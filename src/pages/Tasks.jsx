@@ -497,9 +497,7 @@ export function TaskList({scope}) {
 
                                     {availablePeople.length ? (
                                         <div className="tf-field">
-                                            <label className="tf-label" htmlFor="fAss">
-                                                {scope === "byme" ? "Assignee" : "Person"}
-                                            </label>
+                                            <label className="tf-label" htmlFor="fAss">Assignee</label>
                                             <select
                                                 className="i sel"
                                                 id="fAss"
