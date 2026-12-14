@@ -11,6 +11,7 @@
  */
 
 import {useEffect, useRef, useState} from "react";
+import {useSearchParams} from "react-router-dom";
 import { LetterFilterPopover, filterByLetterSelection } from "../components/LetterFilterPopover.jsx";
 import {appStore, emitStoreChange, showErrorToast, showToast, useAppStore} from "../store/appStore.js";
 import {API, CONFIG} from "../services/api.js";
@@ -1452,8 +1453,58 @@ export function Audit() {
             open: {}
         };
     }
+    const [searchParams, setSearchParams] = useSearchParams();
     const auditFilters = appStore.admin.audit;
-    const [searchQuery, setSearchQuery] = useState(auditFilters.q || "");
+    const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") || auditFilters.q || "");
+
+    // Hydrate appStore.admin.audit from URL query params on mount
+    useEffect(() => {
+        const patch = {};
+        const q = searchParams.get("q");
+        const mod = searchParams.get("module");
+        const act = searchParams.get("action");
+        const usr = searchParams.get("user");
+        const des = searchParams.get("designation");
+        const from = searchParams.get("from");
+        const to = searchParams.get("to");
+        const page = searchParams.get("page");
+        if (q !== null) patch.q = q;
+        if (mod !== null) patch.module = mod;
+        if (act !== null) patch.actionType = act;
+        if (usr !== null) patch.user = usr;
+        if (des !== null) patch.designation = des;
+        if (from !== null) patch.from = from;
+        if (to !== null) patch.to = to;
+        if (page !== null && Number(page) > 1) patch.page = Number(page);
+        if (Object.keys(patch).length > 0) {
+            Object.assign(appStore.admin.audit, patch);
+            emitStoreChange();
+        }
+    }, []);
+
+    // Sync audit filters to URL query params
+    useEffect(() => {
+        const next = new URLSearchParams();
+        if (auditFilters.q) next.set("q", auditFilters.q);
+        if (auditFilters.module) next.set("module", auditFilters.module);
+        if (auditFilters.actionType) next.set("action", auditFilters.actionType);
+        if (auditFilters.user) next.set("user", String(auditFilters.user));
+        if (auditFilters.designation) next.set("designation", auditFilters.designation);
+        if (auditFilters.from) next.set("from", auditFilters.from);
+        if (auditFilters.to) next.set("to", auditFilters.to);
+        if (auditFilters.page && auditFilters.page > 1) next.set("page", String(auditFilters.page));
+        setSearchParams(next, { replace: true });
+    }, [
+        auditFilters.q,
+        auditFilters.module,
+        auditFilters.actionType,
+        auditFilters.user,
+        auditFilters.designation,
+        auditFilters.from,
+        auditFilters.to,
+        auditFilters.page,
+        setSearchParams
+    ]);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [filtersClosing, setFiltersClosing] = useState(false);
     const filtersPopoverRef = useRef(null);
@@ -1572,18 +1623,33 @@ export function Audit() {
     return (
         <>
             <div className="toolbar adm-bar">
-                <input
-                    className="i"
-                    id="auQ"
-                    style={{flex: 1, minWidth: 180}}
-                    placeholder="Search description, record, email"
-                    maxLength={80}
-                    value={searchQuery}
-                    onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        debouncedSearch(e.target.value.trim());
-                    }}
-                />
+                <div className="gsearch" style={{width: "auto", flex: 1, minWidth: 180}}>
+                    <Icon name="search"/>
+                    <input
+                        id="auQ"
+                        placeholder="Search description, record, email"
+                        maxLength={80}
+                        value={searchQuery}
+                        onChange={(e) => {
+                            setSearchQuery(e.target.value);
+                            debouncedSearch(e.target.value.trim());
+                        }}
+                    />
+                    {searchQuery ? (
+                        <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            aria-label="Clear search"
+                            style={{padding: "2px 6px", minWidth: "auto"}}
+                            onClick={() => {
+                                setSearchQuery("");
+                                updateFilters({q: ""});
+                            }}
+                        >
+                            <Icon name="x"/>
+                        </button>
+                    ) : null}
+                </div>
 
                 <div className="tf-wrap" ref={filtersPopoverRef}>
                     <button

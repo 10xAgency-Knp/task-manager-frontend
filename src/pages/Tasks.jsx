@@ -9,6 +9,7 @@
  */
 import {useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
+import {useSearchParams} from "react-router-dom";
 import { LetterFilterPopover, filterByLetterSelection, scrollAndHighlightLabel } from "../components/LetterFilterPopover.jsx";
 import {appStore, emitStoreChange, showErrorToast, showToast} from "../store/appStore.js";
 import {fetchTasksPage} from "../services/httpApi.js";
@@ -244,13 +245,60 @@ function DueDateSortControls({ value, onChange }) {
 }
 
 export function TaskList({scope}) {
+    const [searchParams, setSearchParams] = useSearchParams();
     const [taskPage, setTaskPage] = useState(1);
     const taskFilters = appStore.taskFilters;
     const currentUser = appStore.currentUser;
-    const [searchInputText, setSearchInputText] = useState(taskFilters.searchQuery);
-    const [dueSort, setDueSort] = useState("");
-    const [letterFilter, setLetterFilter] = useState([]);
-    const [letterMode, setLetterMode] = useState("filter");
+    const [searchInputText, setSearchInputText] = useState(() => searchParams.get("q") || taskFilters.searchQuery || "");
+    const [dueSort, setDueSort] = useState(() => searchParams.get("due") || "");
+    const [letterFilter, setLetterFilter] = useState(() => {
+        const raw = searchParams.get("letters");
+        return raw ? raw.split(",").filter(Boolean) : [];
+    });
+    const [letterMode, setLetterMode] = useState(() => searchParams.get("lmode") || "filter");
+
+    // Hydrate appStore.taskFilters from URL query params on mount
+    useEffect(() => {
+        const patch = {};
+        const q = searchParams.get("q");
+        const project = searchParams.get("project");
+        const assignee = searchParams.get("assignee");
+        const priority = searchParams.get("priority");
+        const status = searchParams.get("status");
+        if (q !== null) patch.searchQuery = q;
+        if (project !== null) patch.projectFilter = project;
+        if (assignee !== null) patch.assigneeFilter = assignee;
+        if (priority !== null) patch.priorityFilter = priority;
+        if (status !== null) patch.statusFilter = status;
+        if (Object.keys(patch).length > 0) {
+            Object.assign(appStore.taskFilters, patch);
+            emitStoreChange();
+        }
+    }, []);
+
+    // Sync filter state to URL query params
+    useEffect(() => {
+        const next = new URLSearchParams();
+        if (taskFilters.searchQuery) next.set("q", taskFilters.searchQuery);
+        if (taskFilters.projectFilter) next.set("project", taskFilters.projectFilter);
+        if (taskFilters.assigneeFilter) next.set("assignee", String(taskFilters.assigneeFilter));
+        if (taskFilters.priorityFilter) next.set("priority", taskFilters.priorityFilter);
+        if (taskFilters.statusFilter) next.set("status", taskFilters.statusFilter);
+        if (dueSort) next.set("due", dueSort);
+        if (letterFilter.length > 0) next.set("letters", letterFilter.join(","));
+        if (letterMode && letterMode !== "filter") next.set("lmode", letterMode);
+        setSearchParams(next, { replace: true });
+    }, [
+        taskFilters.searchQuery,
+        taskFilters.projectFilter,
+        taskFilters.assigneeFilter,
+        taskFilters.priorityFilter,
+        taskFilters.statusFilter,
+        dueSort,
+        letterFilter,
+        letterMode,
+        setSearchParams
+    ]);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [filtersClosing, setFiltersClosing] = useState(false);
     const filtersPopoverRef = useRef(null);
@@ -416,6 +464,17 @@ export function TaskList({scope}) {
                             maxLength={80}
                             onChange={event => handleSearchChange(event.target.value)}
                         />
+                        {searchInputText ? (
+                            <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                aria-label="Clear search"
+                                style={{padding: "2px 6px", minWidth: "auto"}}
+                                onClick={() => handleSearchChange("")}
+                            >
+                                <Icon name="x"/>
+                            </button>
+                        ) : null}
                     </div>
 
                     <div className="tf-wrap" ref={filtersPopoverRef}>
